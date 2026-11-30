@@ -34,7 +34,7 @@ matrice → carte de chaleur. Pas de distribution ni de série temporelle dans c
 | Freins | Qui évite l'IA, et pourquoi ? | `evitement` | sunburst (évite / n'évite pas, puis raisons) |
 | Travail & France | L'IA a-t-elle changé la difficulté du travail ? | `ia_cause_travail` | deux jauges |
 | Travail & France | La France se distingue-t-elle ? | `comparer_france_monde` | haltères avec IC |
-| Explorer | Utilité par tâche selon le profil | `indicateur_par_groupe`, `tranche_experience` | carte de chaleur, un seul menu « Comparer selon » |
+| Explorer | Profils × indicateurs | `indicateur_par_groupe`, `tranche_experience` | carte de chaleur (3 thèmes au choix) |
 | À retenir | 3 chiffres et message | résultats ci-dessus | `bloc_retenir` |
 | (en bas) | Méthode et contrôles | `controle_recodage` | expander |
 
@@ -44,7 +44,7 @@ matrice → carte de chaleur. Pas de distribution ni de série temporelle dans c
 
 ```
 data/survey_results_public_2026.csv        (téléchargé par scripts/download_data.py, jamais versionné)
-  -> src/data.py : charger_reponses(2026)  (vérifie présence et taille : pas un pointeur Git LFS)
+  -> src/data.py : load_survey_data()  (vérifie présence et taille : pas un pointeur Git LFS)
   -> pages/4_Axe_4.py : charger()          (@st.cache_data : lu une seule fois)
   -> src/theme.py : perimetre_france()     (France ou Monde, gardé dans st.session_state)
   -> src/population.py : filtrer_france()
@@ -63,7 +63,7 @@ data/survey_results_public_2026.csv        (téléchargé par scripts/download_d
 - **Session** (`st.session_state`) :
   - `perimetre_france` : périmètre partagé avec les autres axes (fonction commune de `src/theme.py`).
   - `a4_exclure_na` : exclure ou non « Non applicable » du calcul d'utilité.
-  - `a4_profil` : profil choisi dans « Comparer selon » (expérience, âge, taille, études) ; seuil fixe de 30 répondants par case.
+  - `a4_famille`, `a4_profil`, `a4_min_n` : thème, profil et effectif minimal de la carte de chaleur.
   - `a4_comparaison` : indicateurs comparés entre la France et le reste du monde.
 
 ## Choix de méthode
