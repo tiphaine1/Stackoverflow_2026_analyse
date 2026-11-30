@@ -29,7 +29,7 @@ st.markdown("""
 <style>
 
 /* Page compacte : aucune barre Streamlit superflue, marges réduites */
-div[data-testid="stToolbar"], div[data-testid="stDecoration"], footer {
+div[data-testid="stAppDeployButton"], div[data-testid="stMainMenu"], div[data-testid="stDecoration"], footer {
     display: none !important;
 }
 header[data-testid="stHeader"] {
