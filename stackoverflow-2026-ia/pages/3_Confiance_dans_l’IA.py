@@ -11,7 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from src import data, population  # noqa: E402
 from src.axes import axe_3  # noqa: E402
-from src.theme import (perimetre_france, appliquer_theme, entete, carte_kpi, style_figure,  # noqa: E402
+from src.theme import (nombres_fr, pct_fr, points_ic, perimetre_france, appliquer_theme, entete, carte_kpi, style_figure,  # noqa: E402
                        bloc_retenir, encadre, jauge)
 
 VIOLET = "#6841B8"
@@ -145,7 +145,7 @@ def graphe_confiance(t, ordre=None, moyenne=None):
     t["err_haut"] = t["IC haut"] - t["% confiants"]
     t["err_bas"] = t["% confiants"] - t["IC bas"]
     fig = px.scatter(t, x="% confiants", y="groupe", error_x="err_haut", error_x_minus="err_bas",
-                     text=t["% confiants"].map(lambda v: f"{v:.1f} %"),
+                     text=t["% confiants"].map(pct_fr),
                      hover_data={"n_groupe": True, "% méfiants": ":.1f", "solde": ":+.1f",
                                  "IC bas": ":.1f", "IC haut": ":.1f", "err_haut": False, "err_bas": False})
     fig.update_traces(marker=dict(size=14, color=VIOLET, line=dict(color="white", width=2)),
@@ -188,6 +188,9 @@ conf, n_conf = pct_de("AITrust", axe_3.CONFIANCE)
 cond, _ = pct_de("AITrust", {"Confiant si vérifiable"})
 fav, _ = pct_de("AISentiment", {"Très favorable", "Favorable"})
 bien, _ = pct_de("AIComplex", {"Très bien", "Bien"})
+encadre(f"<b>En une phrase</b> : {fav:.0f} % des répondants ont une opinion favorable de l'IA, mais seuls "
+        f"{conf:.0f} % lui font confiance sans condition ; pour {cond:.0f} %, la confiance dépend de la possibilité "
+        f"de vérifier la réponse.")
 k1, k2, k3, k4 = st.columns(4)
 with k1:
     carte_kpi("Confiance franche", f"{conf:.0f} %", "Très ou plutôt confiants", "#6841B8")
@@ -210,14 +213,8 @@ with r3:
                  "Pays des répondants", "#F39B38")
 
 
-FAMILLES = {
-    "Très confiant": "Fait confiance", "Plutôt confiant": "Fait confiance",
-    "Confiant si vérifiable": "Sous condition", "Confiance limitée": "Sous condition",
-    "Plutôt méfiant": "Méfiance", "Ne sait pas / pas d'usage": "Ne sait pas",
-}
-COULEURS_FAMILLES = {"Fait confiance": "#4B2A99", "Sous condition": "#9875E5", "Méfiance": "#F39B38",
-                     "Ne sait pas": "#D9D5E2", "(?)": "#FFFFFF"}
-COULEURS_OPINION = dict(zip(axe_3.ORDRE["AISentiment"], PALETTE))
+COULEURS_OPINION = {"Très favorable": "#2B1757", "Favorable": "#6841B8", "Neutre": "#C9B8F0",
+                    "Défavorable": "#F39B38", "Très défavorable": "#E47B55", "Ne sait pas": "#D9D5E2"}
 INDICATEURS = {
     "Confiance franche": ("AITrust", axe_3.CONFIANCE),
     "Confiance sous condition": ("AITrust", {"Confiant si vérifiable", "Confiance limitée"}),
@@ -242,17 +239,7 @@ o1, o2, o3, o4, o5, o6 = st.tabs(["Vue d'ensemble", "Opinion et confiance", "Pro
 
 # ---------- Onglet 1 : vue d'ensemble ----------
 with o1:
-    st.markdown("#### Aimer l'IA, est-ce lui faire confiance ?")
-    j1, j2, j3 = st.columns(3)
-    with j1:
-        st.plotly_chart(jauge(fav, "Opinion favorable", "#6841B8"), key="a3_j_fav")
-        st.caption(legende("AISentiment"))
-    with j2:
-        st.plotly_chart(jauge(bien, "IA bien sur tâches complexes", "#9875E5"), key="a3_j_bien")
-        st.caption(legende("AIComplex"))
-    with j3:
-        st.plotly_chart(jauge(conf, "Confiance franche", "#F39B38"), key="a3_j_conf")
-        st.caption(legende("AITrust"))
+    st.markdown(f"#### {fav:.0f} % apprécient l'IA, mais seulement {conf:.0f} % lui font confiance sans condition")
     encadre(f"{fav:.0f} % des répondants ont une opinion favorable de l'IA, mais seulement {conf:.0f} % lui font "
             f"confiance franchement. L'écart entre les deux jauges est le cœur de cet axe : on apprécie l'IA, "
             f"on ne lui délègue pas les yeux fermés.")
@@ -260,17 +247,14 @@ with o1:
     c1, c2 = st.columns(2)
     with c1:
         with st.container(border=True):
-            st.markdown("**Confiance dans les réponses de l'IA** (centre : grande famille · extérieur : réponse)")
+            st.markdown("**Confiance dans les réponses de l'IA**, de la plus forte à la plus faible")
             table, _ = axe_3.distribution(df, "AITrust")
-            soleil = table[table["n"] > 0].assign(famille=lambda t: t["modalité"].map(FAMILLES))
-            fig = px.sunburst(soleil, path=["famille", "modalité"], values="n", color="famille",
-                              color_discrete_map=COULEURS_FAMILLES)
-            fig.update_traces(texttemplate="%{label}<br>%{percentRoot:.0%}", insidetextorientation="horizontal",
-                              hovertemplate="%{label}<br>%{value} répondants<br>%{percentRoot:.1%}<extra></extra>",
-                              marker=dict(line=dict(color="white", width=2)))
-            fig.update_layout(height=420, margin=dict(l=0, r=0, t=10, b=0))
-            st.plotly_chart(style_figure(fig), key="a3_soleil")
+            fig = barres(table)
+            fig.update_traces(marker_color=[COULEURS_CONFIANCE.get(m, VIOLET) for m in table["modalité"]])
+            fig.update_layout(height=420)
+            st.plotly_chart(fig, key="a3_confiance")
             st.caption(legende("AITrust"))
+            st.caption("Violet foncé : font confiance · violet clair : confiance sous condition · orange : méfiance.")
             with st.expander("Voir les données"):
                 st.dataframe(tableau(table), hide_index=True)
     with c2:
@@ -293,21 +277,22 @@ with o1:
 
 # ---------- Onglet 2 : opinion et confiance ----------
 with o2:
-    st.markdown("#### Avoir une opinion favorable, est-ce faire confiance ?")
+    tab_oc = axe_3.croisement(df, "AISentiment", "AITrust")
+    conf_oc = tab_oc[[c for c in axe_3.CONFIANCE if c in tab_oc.columns]].sum(axis=1)
+    if "Très favorable" in conf_oc.index:
+        st.markdown(f"#### Même chez les très favorables à l'IA, seuls {conf_oc['Très favorable']:.0f} % "
+                    "lui font confiance sans condition")
+    else:
+        st.markdown("#### Avoir une opinion favorable ne suffit pas à faire confiance")
     c1, c2 = st.columns([1, 1.5])
     with c1:
         with st.container(border=True):
-            st.markdown("**Opinion sur l'IA**")
+            st.markdown(f"**Opinion sur l'IA** : {fav:.0f} % favorables")
             table, _ = axe_3.distribution(df, "AISentiment")
-            fig = px.pie(table, names="modalité", values="n", hole=0.62, color="modalité",
-                         color_discrete_map=COULEURS_OPINION)
-            fig.update_traces(textinfo="percent", textposition="outside", sort=False,
-                              marker=dict(line=dict(color="white", width=2)))
-            fig.update_layout(margin=dict(l=10, r=10, t=10, b=10), height=380,
-                              legend=dict(orientation="h", y=-0.15, font=dict(size=11)))
-            fig.add_annotation(text=f"<b>{fav:.0f} %</b><br>favorable", x=0.5, y=0.5,
-                               xref="paper", yref="paper", showarrow=False, font=dict(size=18, color="#2B1757"))
-            st.plotly_chart(style_figure(fig), key="a3_sent")
+            fig = barres(table)
+            fig.update_traces(marker_color=[COULEURS_OPINION.get(m, VIOLET) for m in table["modalité"]])
+            fig.update_layout(height=380)
+            st.plotly_chart(fig, key="a3_sent")
             st.caption(legende("AISentiment"))
     with c2:
         with st.container(border=True):
@@ -362,7 +347,6 @@ with o2:
 
 # ---------- Onglet 3 : profils ----------
 with o3:
-    st.markdown("#### La confiance varie-t-elle selon le profil ?")
     with st.container(border=True):
         profil = st.selectbox("Profil", list(disponibles), format_func=disponibles.get, key="a3_profil")
         solde_p = solde_fr(profil)
@@ -371,6 +355,16 @@ with o3:
             st.info("Aucun groupe de ce profil n'atteint 30 répondants.")
         else:
             affiche = solde_p.nlargest(15, "n_groupe") if profil == "Country" else solde_p
+            tri_t = affiche.sort_values("% confiants")
+            if len(tri_t) >= 2:
+                b_t, h_t = tri_t.iloc[0], tri_t.iloc[-1]
+                nom_p = {"Age": "l'âge", "OrgSize": "la taille de l'organisation", "Education": "le niveau d'études",
+                         "Country": "le pays"}.get(profil, disponibles[profil].lower())
+                if axe_3.ecart_etabli(h_t, b_t):
+                    st.markdown(f"#### Selon {nom_p}, la confiance franche va de {pct_fr(b_t['% confiants'])} "
+                                f"({b_t['groupe']}) à {pct_fr(h_t['% confiants'])} ({h_t['groupe']}) : écart établi")
+                else:
+                    st.markdown(f"#### Selon {nom_p}, la confiance franche varie peu : écart non établi")
             vue = st.radio("Affichage", ["Part qui fait confiance", "Toutes les réponses"],
                            horizontal=True, key="a3_vue_profil")
             if vue == "Part qui fait confiance":
@@ -399,13 +393,15 @@ with o3:
 
 # ---------- Onglet 4 : France vs Monde ----------
 with o4:
-    st.markdown("#### La France se distingue-t-elle ?")
     france_df = population.filtrer_france(brut)
     choisis = st.multiselect("Indicateurs", list(INDICATEURS), default=list(INDICATEURS), key="a3_zones")
     comp = axe_3.comparer_zones(brut, france_df, {k: INDICATEURS[k] for k in choisis})
     if comp.empty:
         st.info("Choisis au moins un indicateur.")
     else:
+        n_etablis = int(comp["écart établi"].sum())
+        st.markdown("#### La France ne se distingue pas du reste du monde sur ces indicateurs" if n_etablis == 0
+                    else f"#### La France se distingue du reste du monde sur {n_etablis} indicateur(s) sur {len(comp)}")
         fig = go.Figure()
         for _, l in comp.iterrows():
             fig.add_shape(type="line", x0=l["pct A"], x1=l["pct B"], y0=l["indicateur"], y1=l["indicateur"],
@@ -492,6 +488,26 @@ with o6:
         encadre(f"Selon l'âge, la confiance franche va de {b['pct']:.1f} % ({b['groupe']}) à {h['pct']:.1f} % "
                 f"({h['groupe']}) : " + ("écart établi au seuil de 95 %." if etabli else "écart non établi.")
                 + " Association, pas cause.")
+
+    st.write("")
+    taux_global = 100 * df["AITrust"].notna().mean() if len(df) else float("nan")
+    st.markdown(f"#### Qui manque ? {'Seuls ' if taux_global < 95 else ''}{taux_global:.0f} % des répondants "
+                "ont répondu à la question de confiance")
+    choix_m = {k: v for k, v in disponibles.items() if k != "Country"}
+    profil_m = st.radio("Taux de réponse selon", list(choix_m), format_func=choix_m.get, horizontal=True,
+                        key="a3_non_reponse")
+    tm = groupes_traduits(axe_3.taux_reponse(df, profil_m))
+    if len(tm):
+        st.plotly_chart(points_ic(tm, "taux (%)", "groupe", "IC bas", "IC haut", ORDRE_PROFIL.get(profil_m),
+                                  moyenne=taux_global, titre_x="% ayant répondu à la question de confiance"),
+                        key="a3_non_reponse_fig")
+        st.caption(f"Population : répondants ({zone}) · Enquête 2026 · {fmt_n(len(df))} répondants, dont "
+                   f"{fmt_n(df['AITrust'].notna().sum())} ont répondu à la question de confiance · {MENTION}")
+        tri_m = tm.sort_values("taux (%)")
+        encadre(f"Le taux de réponse va de {pct_fr(tri_m.iloc[0]['taux (%)'])} ({tri_m.iloc[0]['groupe']}) à "
+                f"{pct_fr(tri_m.iloc[-1]['taux (%)'])} ({tri_m.iloc[-1]['groupe']}). Les résultats de cet axe décrivent "
+                "les répondants qui ont répondu ; on ne sait pas si ceux qui n'ont pas répondu font plus ou moins "
+                "confiance à l'IA. S'y ajoute l'auto-sélection : les participants ont choisi de répondre à l'enquête.")
 
 # ---------- Méthode ----------
 st.write("")

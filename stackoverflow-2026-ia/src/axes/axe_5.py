@@ -224,3 +224,19 @@ def comparer_zones(df_a, df_b):
                        "pct B": pb, "n B": nb, "IC bas B": bb, "IC haut B": hb,
                        "écart établi": bool(na and nb and (bb > ha or ba > hb))})
     return pd.DataFrame(lignes)
+
+
+def taux_reponse(df, groupe, question="AISelect", min_n=SEUIL_MIN):
+    """Qui manque ? Pour chaque groupe : effectif du groupe, nombre ayant répondu à `question`,
+    taux de réponse (%) et intervalle de confiance à 95 %. Groupes de moins de min_n personnes écartés."""
+    d = pd.DataFrame({"g": df[groupe], "r": df[question].notna()}).dropna(subset=["g"])
+    lignes = []
+    for nom, sous in d.groupby("g", observed=True):
+        n = len(sous)
+        if n < min_n:
+            continue
+        pct = 100 * sous["r"].mean()
+        bas, haut = _intervalle(pct, n)
+        lignes.append({"groupe": str(nom), "n groupe": n, "n réponses": int(sous["r"].sum()),
+                       "taux (%)": pct, "IC bas": bas, "IC haut": haut})
+    return pd.DataFrame(lignes, columns=["groupe", "n groupe", "n réponses", "taux (%)", "IC bas", "IC haut"])

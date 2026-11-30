@@ -14,11 +14,11 @@ Responsable : Ayoub CHABBA. Ce document complète l'architecture générale du p
 | Expérience en programmation | `pages/5_Profil_des_développeurs.py` | `src/axes/axe_5.py` | `tranche_experience`, `repartition_experience`, `annees_pratique_mediane` |
 | Usage de l'IA selon le profil (filtre au choix) | `pages/5_Profil_des_développeurs.py` | `src/axes/axe_5.py` | `utilise_ia`, `part_utilisateurs_ia`, `croisement_ia`, `ajouter_ic`, `CROISEMENTS_IA` |
 | Matrice rôle × expérience | `pages/5_Profil_des_développeurs.py` | `src/axes/axe_5.py` | `matrice_ia` |
-| Jauges, sunburst de la confiance, bulles opinion × confiance par profil | `pages/3_Confiance_dans_l’IA.py` | `src/axes/axe_3.py` | `part_modalites`, `part_par_groupe` |
+| Jauges, barres ordonnées de la confiance et de l'opinion, bulles opinion × confiance par profil | `pages/3_Confiance_dans_l’IA.py` | `src/axes/axe_3.py` | `part_modalites`, `part_par_groupe` |
 | Répartition complète par groupe (barres empilées à 100 %) | les deux pages | `src/axes/axe_3.py`, `src/axes/axe_5.py` | `repartition_par_groupe`, `repartition_croisee` |
 | France vs Monde (graphique en haltères avec IC) | les deux pages | `src/axes/axe_3.py`, `src/axes/axe_5.py` | `comparer_zones` |
 | Explorer : carte de chaleur profil × indicateurs, seuil réglable | les deux pages | `src/axes/axe_3.py`, `src/axes/axe_5.py` | `part_par_groupe`, `outils_par_groupe` |
-| Radar des outils d'IA selon l'expérience | `pages/5_Profil_des_développeurs.py` | `src/axes/axe_5.py` | `indicateurs_outils`, `outils_par_groupe`, `OUTILS_IA` |
+| Barres groupées des outils d'IA selon l'expérience | `pages/5_Profil_des_développeurs.py` | `src/axes/axe_5.py` | `indicateurs_outils`, `outils_par_groupe`, `OUTILS_IA` |
 | Contrôle du recodage | `pages/3_Confiance_dans_l’IA.py` | `src/axes/axe_3.py` | `controle_recodage` |
 | Habillage, cartes KPI, jauges, encadrés, bloc « À retenir », filtre de périmètre | les deux pages | `src/theme.py` | `appliquer_theme`, `entete`, `carte_kpi`, `jauge`, `encadre`, `style_figure`, `bloc_retenir`, `perimetre_france` |
 | Population sous chaque figure | les deux pages | `src/population.py` (socle commun) | `decrire(...).libelle()` |
@@ -61,3 +61,9 @@ Responsable : Ayoub CHABBA. Ce document complète l'architecture générale du p
 ## Exploration
 
 `notebooks/exploration_axe_3.ipynb` et `notebooks/exploration_axe_5.ipynb` : colonnes disponibles, libellés réels, contrôle du recodage, apostrophe typographique, réponses multiples, arrondis des années de pratique, effectifs par groupe en France.
+
+## Règles de communication appliquées (cours, partie 4)
+
+- **La conclusion d'abord** : une phrase « En une phrase » en haut de chaque page.
+- **Titres-affirmations** : chaque titre de section donne le constat, calculé à partir des données (`pct_fr`, `ecart_etabli`).
+- **Qui manque ?** : figure de méthode sur le taux de réponse par profil (`taux_reponse` dans `axe_3.py` et `axe_5.py`, affichée avec `points_ic` de `src/theme.py`).
