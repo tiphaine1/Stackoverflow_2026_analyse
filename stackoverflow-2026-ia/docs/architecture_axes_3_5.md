@@ -60,4 +60,4 @@ Responsable : Ayoub CHABBA. Ce document complète l'architecture générale du p
 
 ## Exploration
 
-`notebooks/exploration_axes_3_5.ipynb` : colonnes disponibles, libellés réels, contrôle du recodage, apostrophe typographique, réponses multiples, arrondis des années de pratique, effectifs par groupe en France.
+`notebooks/exploration_axe_3.ipynb` et `notebooks/exploration_axe_5.ipynb` : colonnes disponibles, libellés réels, contrôle du recodage, apostrophe typographique, réponses multiples, arrondis des années de pratique, effectifs par groupe en France.
