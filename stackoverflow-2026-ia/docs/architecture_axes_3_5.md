@@ -6,20 +6,20 @@ Responsable : Ayoub CHABBA. Ce document complète l'architecture générale du p
 
 | Fonctionnalité | Page (affichage) | Logique (sans Streamlit) | Fonctions principales |
 | --- | --- | --- | --- |
-| Indicateurs clés de confiance | `pages/3_Axe_3.py` | `src/axes/axe_3.py` | `part_modalites`, `part_confiance` |
-| Répartition des réponses (confiance, opinion, tâches complexes) | `pages/3_Axe_3.py` | `src/axes/axe_3.py` | `recoder`, `distribution` |
-| Croisement opinion × confiance | `pages/3_Axe_3.py` | `src/axes/axe_3.py` | `croisement` |
-| Confiance selon le profil (âge, taille, études, pays) | `pages/3_Axe_3.py` | `src/axes/axe_3.py` | `solde_par_groupe`, `ajouter_ic`, `intervalle`, `ecart_etabli` |
-| Profil des répondants (âge, statut, études, rôle, taille) | `pages/5_Axe_5.py` | `src/axes/axe_5.py` | `distribution`, `part_jeunes`, `part_salaries` |
-| Expérience en programmation | `pages/5_Axe_5.py` | `src/axes/axe_5.py` | `tranche_experience`, `repartition_experience`, `annees_pratique_mediane` |
-| Usage de l'IA selon le profil (filtre au choix) | `pages/5_Axe_5.py` | `src/axes/axe_5.py` | `utilise_ia`, `part_utilisateurs_ia`, `croisement_ia`, `ajouter_ic`, `CROISEMENTS_IA` |
-| Matrice rôle × expérience | `pages/5_Axe_5.py` | `src/axes/axe_5.py` | `matrice_ia` |
-| Jauges, sunburst de la confiance, bulles opinion × confiance par profil | `pages/3_Axe_3.py` | `src/axes/axe_3.py` | `part_modalites`, `part_par_groupe` |
+| Indicateurs clés de confiance | `pages/3_Confiance_dans_l’IA.py` | `src/axes/axe_3.py` | `part_modalites`, `part_confiance` |
+| Répartition des réponses (confiance, opinion, tâches complexes) | `pages/3_Confiance_dans_l’IA.py` | `src/axes/axe_3.py` | `recoder`, `distribution` |
+| Croisement opinion × confiance | `pages/3_Confiance_dans_l’IA.py` | `src/axes/axe_3.py` | `croisement` |
+| Confiance selon le profil (âge, taille, études, pays) | `pages/3_Confiance_dans_l’IA.py` | `src/axes/axe_3.py` | `solde_par_groupe`, `ajouter_ic`, `intervalle`, `ecart_etabli` |
+| Profil des répondants (âge, statut, études, rôle, taille) | `pages/5_Profil_des_développeurs.py` | `src/axes/axe_5.py` | `distribution`, `part_jeunes`, `part_salaries` |
+| Expérience en programmation | `pages/5_Profil_des_développeurs.py` | `src/axes/axe_5.py` | `tranche_experience`, `repartition_experience`, `annees_pratique_mediane` |
+| Usage de l'IA selon le profil (filtre au choix) | `pages/5_Profil_des_développeurs.py` | `src/axes/axe_5.py` | `utilise_ia`, `part_utilisateurs_ia`, `croisement_ia`, `ajouter_ic`, `CROISEMENTS_IA` |
+| Matrice rôle × expérience | `pages/5_Profil_des_développeurs.py` | `src/axes/axe_5.py` | `matrice_ia` |
+| Jauges, sunburst de la confiance, bulles opinion × confiance par profil | `pages/3_Confiance_dans_l’IA.py` | `src/axes/axe_3.py` | `part_modalites`, `part_par_groupe` |
 | Répartition complète par groupe (barres empilées à 100 %) | les deux pages | `src/axes/axe_3.py`, `src/axes/axe_5.py` | `repartition_par_groupe`, `repartition_croisee` |
 | France vs Monde (graphique en haltères avec IC) | les deux pages | `src/axes/axe_3.py`, `src/axes/axe_5.py` | `comparer_zones` |
 | Explorer : carte de chaleur profil × indicateurs, seuil réglable | les deux pages | `src/axes/axe_3.py`, `src/axes/axe_5.py` | `part_par_groupe`, `outils_par_groupe` |
-| Radar des outils d'IA selon l'expérience | `pages/5_Axe_5.py` | `src/axes/axe_5.py` | `indicateurs_outils`, `outils_par_groupe`, `OUTILS_IA` |
-| Contrôle du recodage | `pages/3_Axe_3.py` | `src/axes/axe_3.py` | `controle_recodage` |
+| Radar des outils d'IA selon l'expérience | `pages/5_Profil_des_développeurs.py` | `src/axes/axe_5.py` | `indicateurs_outils`, `outils_par_groupe`, `OUTILS_IA` |
+| Contrôle du recodage | `pages/3_Confiance_dans_l’IA.py` | `src/axes/axe_3.py` | `controle_recodage` |
 | Habillage, cartes KPI, jauges, encadrés, bloc « À retenir », filtre de périmètre | les deux pages | `src/theme.py` | `appliquer_theme`, `entete`, `carte_kpi`, `jauge`, `encadre`, `style_figure`, `bloc_retenir`, `perimetre_france` |
 | Population sous chaque figure | les deux pages | `src/population.py` (socle commun) | `decrire(...).libelle()` |
 
