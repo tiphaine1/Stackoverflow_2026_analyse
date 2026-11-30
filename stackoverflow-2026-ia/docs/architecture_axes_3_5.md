@@ -26,7 +26,7 @@ Responsable : Ayoub CHABBA. Ce document complète l'architecture générale du p
 ## Circulation des données
 
 1. `data/survey_results_public_2026.csv` est téléchargé par le projet (jamais versionné).
-2. `src/data.py` : `charger_reponses(2026)` lit le fichier et vérifie sa présence.
+2. `src/data.py` : `load_survey_data()` lit le fichier et renvoie les réponses et le schéma ; les pages gardent les réponses.
 3. La page appelle ce chargement dans une fonction `charger()` décorée par `@st.cache_data`.
 4. Le filtre de périmètre (`perimetre_france`) applique `population.filtrer_france` si « France seulement » est actif.
 5. Les fonctions de `src/axes/axe_3.py` ou `src/axes/axe_5.py` reçoivent ce DataFrame et renvoient des tableaux pandas (parts, effectifs, intervalles de confiance). Elles n'importent pas Streamlit et sont testées.

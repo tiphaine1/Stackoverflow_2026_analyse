@@ -96,7 +96,7 @@ def barres(table, colonne, n=8, couleurs=None):
 
 @st.cache_data
 def charger():
-    return data.charger_reponses(2026)
+    return data.load_survey_data()[0]
 
 
 brut = charger()

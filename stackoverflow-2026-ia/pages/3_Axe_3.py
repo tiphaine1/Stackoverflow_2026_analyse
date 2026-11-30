@@ -78,7 +78,7 @@ st.markdown("""
 
 @st.cache_data(show_spinner="Chargement de l'enquête…")
 def charger():
-    return data.charger_reponses(2026)
+    return data.load_survey_data()[0]
 
 
 try:
