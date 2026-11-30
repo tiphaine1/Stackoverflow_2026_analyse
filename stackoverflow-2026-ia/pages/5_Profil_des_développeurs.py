@@ -8,7 +8,7 @@ import plotly.graph_objects as go
 import pandas as pd
 from src import data, population
 from src.axes import axe_5
-from src.theme import (perimetre_france, appliquer_theme, entete, carte_kpi, style_figure, bloc_retenir,
+from src.theme import (nombres_fr, pct_fr, points_ic, perimetre_france, appliquer_theme, entete, carte_kpi, style_figure, bloc_retenir,
                        encadre, jauge)
 
 st.set_page_config(page_title="Axe 5 - Profil", layout="wide")
@@ -86,7 +86,7 @@ def barres(table, colonne, n=8, couleurs=None):
     t = table.head(n).iloc[::-1]
     fig = px.bar(t, x="Part (%)", y=colonne, orientation="h", text="Part (%)",
                  color_discrete_sequence=[VIOLET])
-    fig.update_traces(texttemplate="%{text} %", textposition="outside", cliponaxis=False)
+    fig.update_traces(texttemplate="%{x:.1f} %", textposition="outside", cliponaxis=False)
     if couleurs:
         fig.update_traces(marker_color=[couleurs.get(v, GRIS) for v in t[colonne]])
     fig.update_layout(template="plotly_white", yaxis_title=None, xaxis_title="% des répondants",
@@ -136,6 +136,11 @@ exp_t, n_exp = axe_5.repartition_experience(df)
 cr = axe_5.ajouter_ic(axe_5.croisement_ia(df2, "Tranche"))
 
 # ---------- KPI ----------
+if len(cr) >= 2 and part_ia == part_ia:
+    _lo, _hi = cr["Part utilisateurs IA (%)"].min(), cr["Part utilisateurs IA (%)"].max()
+    encadre(f"<b>En une phrase</b> : {part_ia:.0f} % des répondants utilisent au moins un outil d'IA, et cet usage "
+            f"varie peu avec l'expérience (de {pct_fr(_lo)} à {pct_fr(_hi)}). Les répondants sont plutôt jeunes "
+            f"({part_j:.0f} % ont 18-34 ans) et salariés ({part_s:.0f} %).")
 k1, k2, k3 = st.columns(3)
 with k1:
     carte_kpi("Répondants", fmt(len(df)), f"Répondants ({zone}) · enquête 2026", VIOLET)
@@ -161,12 +166,12 @@ t1, t2, t3, t4, t5, t6 = st.tabs(["Qui sont-ils ?", "Expérience", "Profils et I
                                   "Explorer", "À retenir"])
 
 with t1:
-    st.markdown("#### Qui répond à l'enquête ?")
+    st.markdown(f"#### Des répondants plutôt jeunes et salariés : {part_j:.0f} % ont 18-34 ans, {part_s:.0f} % sont salariés")
     ordre = [o for o in axe_5.ORDRE_AGE if o in age_t["Age"].values]
     age_fr = age_t.set_index("Age").reindex(ordre).reset_index()
     age_fr["Age"] = age_fr["Age"].map(fr)
     fig = px.bar(age_fr, x="Age", y="Part (%)", text="Part (%)", color_discrete_sequence=[VIOLET])
-    fig.update_traces(texttemplate="%{text} %", textposition="outside", cliponaxis=False,
+    fig.update_traces(texttemplate="%{y:.1f} %", textposition="outside", cliponaxis=False,
                       marker_color=[COULEURS_AGE.get(a, GRIS) for a in age_fr["Age"]])
     fig.update_layout(template="plotly_white", xaxis_title=None, yaxis_title="% des répondants", height=340)
     st.plotly_chart(style_figure(fig), width="stretch")
@@ -174,27 +179,17 @@ with t1:
     c1, c2 = st.columns(2)
     for col, colonne, titre in ((c1, "Employment", "Statut professionnel"), (c2, "Education", "Niveau d'études")):
         table, n = axe_5.distribution(df, colonne)
+        if colonne == "Education":  # échelle ordonnée : du primaire au doctorat, « Autre » à la fin
+            table = table.set_index(colonne).reindex([e for e in ORDRE_ETUDES if e in table[colonne].values]).reset_index()
+            titre = "Niveau d'études (du primaire au doctorat)"
         col.markdown(f"**{titre}**")
         col.plotly_chart(barres(traduire(table, colonne), colonne, couleurs=COULEURS_PAR_COLONNE[colonne]),
                          width="stretch")
         col.caption(legende(df, colonne))
     c3, c4 = st.columns(2)
     table, n = axe_5.distribution(df, "Role")
-    c3.markdown("**Rôle principal**")
-    roles = traduire(table, "Role")
-    top_roles = roles.head(10)
-    autres = roles.iloc[10:]["Effectif"].sum()
-    if autres:
-        top_roles = pd.concat([top_roles, pd.DataFrame({"Role": ["Autres rôles"], "Effectif": [autres],
-                                                        "Part (%)": [round(autres / n * 100, 1)]})])
-    fig = px.treemap(top_roles, path=[px.Constant("Tous les rôles"), "Role"], values="Effectif",
-                     color="Part (%)", color_continuous_scale=[[0, "#E6DCFA"], [1, "#4B2A99"]],
-                     custom_data=["Part (%)"])
-    fig.update_traces(texttemplate="<b>%{label}</b><br>%{customdata[0]} %",
-                      hovertemplate="%{label}<br>%{value} répondants<br>%{customdata[0]} %<extra></extra>",
-                      root_color="#F6F3FF")
-    fig.update_layout(height=420, margin=dict(l=0, r=0, t=10, b=0), coloraxis_showscale=False)
-    c3.plotly_chart(style_figure(fig), width="stretch")
+    c3.markdown("**Rôle principal** (10 plus fréquents)")
+    c3.plotly_chart(barres(traduire(table, "Role"), "Role", n=10), width="stretch")
     c3.caption(legende(df, "Role"))
     table, n = axe_5.distribution(df, "OrgSize")
     table = traduire(table, "OrgSize")
@@ -203,11 +198,12 @@ with t1:
     table["rang"] = table["OrgSize"].map(ordre_fr.index)
     table = table.sort_values("rang")
     c4.markdown("**Taille de l'entreprise (du plus petit au plus grand)**")
-    fig = px.scatter(table, x="Part (%)", y="OrgSize", text=table["Part (%)"].map(lambda v: f"{v} %"))
+    fig = px.scatter(table, x="Part (%)", y="OrgSize", text=table["Part (%)"].map(pct_fr))
     for _, ligne in table.iterrows():
         fig.add_shape(type="line", x0=0, x1=ligne["Part (%)"], y0=ligne["OrgSize"], y1=ligne["OrgSize"],
                       line=dict(color="#C9B8F0", width=3), layer="below")
-    fig.update_traces(marker=dict(size=15, color=ORANGE, line=dict(color="white", width=2)),
+    fig.update_traces(marker=dict(size=15, color=[GRIS if g == "Je ne sais pas" else ORANGE for g in table["OrgSize"]],
+                                  line=dict(color="white", width=2)),
                       textposition="middle right", textfont=dict(size=11, color="#30205E"), cliponaxis=False)
     fig.update_yaxes(categoryorder="array", categoryarray=list(table["OrgSize"])[::-1], title="")
     fig.update_xaxes(title="% des répondants", ticksuffix=" %", range=[0, table["Part (%)"].max() * 1.25])
@@ -216,7 +212,8 @@ with t1:
     c4.caption(legende(df, "OrgSize"))
 
 with t2:
-    st.markdown("#### Depuis combien de temps les répondants codent-ils ?")
+    st.markdown(f"#### La moitié des répondants codent depuis au moins {med:.0f} ans" if med == med
+                else "#### Expérience en programmation")
     c1, c2 = st.columns(2)
     with c1:
         st.markdown("**Tranches d'expérience en programmation**")
@@ -258,35 +255,34 @@ with t2:
         st.caption("Tranches d'âge de 30 répondants ou plus · « Préfère ne pas répondre » exclu.")
 
 with t3:
-    st.markdown("#### Quels outils d'IA, et pour qui ?")
-    g1, g2 = st.columns([1, 2])
-    with g1:
-        if part_ia == part_ia:
-            st.plotly_chart(jauge(part_ia, "Utilisent au moins un outil d'IA", ORANGE), width="stretch")
-            st.caption(legende(df2, "AISelect"))
-    with g2:
+    with st.container():
         tab_o, tailles_o = axe_5.outils_par_groupe(df2, "Tranche")
         tab_o = tab_o.reindex([t for t in axe_5.ORDRE_EXP if t in tab_o.index])
         if not tab_o.empty:
             outils = [c for c in tab_o.columns if c != "Au moins un outil d'IA"]
-            fig = go.Figure()
-            for tranche, couleur in zip(tab_o.index, ["#C9B8F0", "#9875E5", "#6841B8", "#2B1757"]):
-                valeurs = list(tab_o.loc[tranche, outils])
-                fig.add_trace(go.Scatterpolar(r=valeurs + valeurs[:1], theta=outils + outils[:1], name=tranche,
-                                              line=dict(color=couleur, width=2), fill="toself", opacity=0.55,
-                                              hovertemplate="%{theta} : %{r:.1f} %<extra>" + tranche + "</extra>"))
-            fig.update_layout(polar=dict(radialaxis=dict(ticksuffix=" %", range=[0, max(100, float(tab_o[outils].max().max()))],
-                                                         tickfont=dict(size=9)), bgcolor="rgba(0,0,0,0)"),
-                              legend=dict(orientation="h", y=-0.12), height=400, margin=dict(l=40, r=40, t=30, b=10))
+            tops = tab_o[outils].idxmax(axis=1)
+            outil_max = tab_o[outils].mean().idxmax()
+            if tops.nunique() == 1:
+                st.markdown(f"#### {outil_max} : l'outil d'IA le plus utilisé, à tous les niveaux d'expérience")
+            else:
+                st.markdown(f"#### {outil_max} : l'outil d'IA le plus utilisé en moyenne, avec des différences selon l'expérience")
+            lignes = (tab_o[outils].reset_index().rename(columns={tab_o.index.name or "index": "Tranche"})
+                      .melt(id_vars="Tranche", var_name="Outil", value_name="Part (%)"))
+            ordre_outils = list(tab_o[outils].mean().sort_values(ascending=False).index)
+            fig = px.bar(lignes, x="Part (%)", y="Outil", color="Tranche", orientation="h", barmode="group",
+                         color_discrete_map=dict(zip(axe_5.ORDRE_EXP, ["#C9B8F0", "#9875E5", "#6841B8", "#2B1757"])),
+                         category_orders={"Outil": ordre_outils, "Tranche": axe_5.ORDRE_EXP},
+                         hover_data={"Part (%)": ":.1f"})
+            fig.update_xaxes(title="% des répondants de la tranche", ticksuffix=" %", range=[0, 100])
+            fig.update_yaxes(title="")
+            fig.update_layout(height=400, legend=dict(orientation="h", y=-0.25, title=None),
+                              margin=dict(l=10, r=10, t=10, b=10))
             st.markdown("**Outils d'IA utilisés selon l'expérience**")
             st.plotly_chart(style_figure(fig), width="stretch")
             st.caption(legende(df2[df2["AISelect"].notna()], "Tranche"))
     if not tab_o.empty:
-        outil_max = tab_o[outils].mean().idxmax()
-        encadre(f"L'outil le plus utilisé, quel que soit le niveau d'expérience, est : {outil_max.lower()}. "
-                "Plusieurs réponses possibles : un même répondant peut utiliser plusieurs outils.")
+        st.caption("Plusieurs réponses possibles : un même répondant peut utiliser plusieurs outils.")
 
-    st.markdown("#### L'usage de l'IA varie-t-il selon le profil ?")
     st.caption("Associations observées, pas des causes. Seuls les groupes d'au moins 30 répondants sont affichés. "
                "Chaque trait indique l'intervalle de confiance à 95 %.")
     choix = {k: v for k, v in axe_5.CROISEMENTS_IA.items() if k in df2.columns}
@@ -294,6 +290,15 @@ with t3:
     cr_v = axe_5.ajouter_ic(axe_5.croisement_ia(df2, variable))
     if variable != "Tranche":
         cr_v = cr_v[~cr_v["Groupe"].isin(["Prefer not to say", "I don't know", "I don’t know"])]
+    selon_v = {"Tranche": "l'expérience", "Age": "l'âge", "Role": "le rôle", "Education": "le niveau d'études",
+               "OrgSize": "la taille de l'entreprise"}.get(variable, choix[variable].lower())
+    if len(cr_v) >= 2:
+        _h, _b = cr_v.iloc[0], cr_v.iloc[-1]
+        if _h["IC bas (%)"] > _b["IC haut (%)"]:
+            st.markdown(f"#### Selon {selon_v}, l'usage de l'IA va de {pct_fr(_b['Part utilisateurs IA (%)'])} "
+                        f"à {pct_fr(_h['Part utilisateurs IA (%)'])} : écart établi")
+        else:
+            st.markdown(f"#### Selon {selon_v}, l'usage de l'IA varie peu : écart non établi")
     if len(cr_v):
         t = cr_v.copy()
         if variable in ORDRE_GROUPES:
@@ -305,7 +310,7 @@ with t3:
         t["err_haut"] = t["IC haut (%)"] - t["Part utilisateurs IA (%)"]
         t["err_bas"] = t["Part utilisateurs IA (%)"] - t["IC bas (%)"]
         fig = px.scatter(t, x="Part utilisateurs IA (%)", y="Groupe", error_x="err_haut", error_x_minus="err_bas",
-                         text=t["Part utilisateurs IA (%)"].map(lambda v: f"{v:.1f} %"),
+                         text=t["Part utilisateurs IA (%)"].map(pct_fr),
                          hover_data={"Effectif": True, "IC bas (%)": True, "IC haut (%)": True,
                                      "err_haut": False, "err_bas": False})
         fig.update_traces(marker=dict(size=14, color=VIOLET, line=dict(color="white", width=2)),
@@ -332,11 +337,13 @@ with t3:
     else:
         st.info("Aucun groupe n'atteint 30 répondants pour ce croisement.")
 
-    st.markdown("#### Quels rôles utilisent l'IA, selon l'expérience ?")
     piv, eff = axe_5.matrice_ia(df2, "Role", "Tranche")
     if piv.size:
         piv = piv[[c for c in axe_5.ORDRE_EXP if c in piv.columns]]
         piv.index = [fr(i) for i in piv.index]
+        _min, _max = piv.stack().idxmin(), piv.stack().idxmax()
+        st.markdown(f"#### Selon le rôle et l'expérience, l'usage de l'IA va de {piv.loc[_min]:.0f} % "
+                    f"({_min[0]}, {_min[1].lower()}) à {piv.loc[_max]:.0f} % ({_max[0]}, {_max[1].lower()})")
         fig = px.imshow(piv, text_auto=".0f", aspect="auto",
                         color_continuous_scale=[[0, "#B9A3EE"], [1, "#2B1757"]],
                         labels=dict(x="Tranche d'expérience", y="Rôle", color="% utilisateurs IA"))
@@ -350,7 +357,6 @@ with t3:
         st.info("Effectifs insuffisants pour cette matrice.")
 
 with t4:
-    st.markdown("#### La France se distingue-t-elle ?")
     france_df = population.filtrer_france(brut)
     comp = axe_5.comparer_zones(brut, france_df)
     choisis = st.multiselect("Indicateurs", list(comp["indicateur"]), default=list(comp["indicateur"]), key="a5_zones")
@@ -358,6 +364,9 @@ with t4:
     if comp.empty:
         st.info("Choisis au moins un indicateur.")
     else:
+        n_etablis = int(comp["écart établi"].sum())
+        st.markdown("#### La France ne se distingue pas du reste du monde sur ces indicateurs" if n_etablis == 0
+                    else f"#### La France se distingue du reste du monde sur {n_etablis} indicateur(s) sur {len(comp)}")
         fig = go.Figure()
         for _, l in comp.iterrows():
             fig.add_shape(type="line", x0=l["pct A"], x1=l["pct B"], y0=l["indicateur"], y1=l["indicateur"],
@@ -448,6 +457,29 @@ with t6:
     bloc_retenir(chiffres, message)
     if detail:
         encadre(detail)
+
+    st.write("")
+    taux_global = 100 * df["AISelect"].notna().mean() if len(df) else float("nan")
+    st.markdown(f"#### Qui manque ? {'Seuls ' if taux_global < 95 else ''}{taux_global:.0f} % des répondants "
+                "ont répondu à la question sur les outils d'IA")
+    choix_m = {"Tranche": "Tranche d'expérience", "Age": "Tranche d'âge", "OrgSize": "Taille de l'entreprise"}
+    profil_m = st.radio("Taux de réponse selon", list(choix_m), format_func=choix_m.get, horizontal=True,
+                        key="a5_non_reponse")
+    tm = axe_5.taux_reponse(df2, profil_m)
+    tm = tm[~tm["groupe"].isin(["Prefer not to say", "I don't know", "I don’t know"])]
+    if len(tm):
+        ordre_m = [fr(g) for g in ORDRE_GROUPES.get(profil_m, [])] or None
+        tm = tm.assign(groupe=tm["groupe"].map(fr))
+        st.plotly_chart(points_ic(tm, "taux (%)", "groupe", "IC bas", "IC haut", ordre_m, moyenne=taux_global,
+                                  titre_x="% ayant répondu à la question sur les outils d'IA"), width="stretch")
+        st.caption(f"Population : répondants ({zone}) · Enquête 2026 · {fmt(len(df))} répondants, dont "
+                   f"{fmt(int(df['AISelect'].notna().sum()))} ont répondu à la question sur les outils d'IA · "
+                   "répondants volontaires : résultats non représentatifs de l'ensemble des développeurs.")
+        tri_m = tm.sort_values("taux (%)")
+        encadre(f"Le taux de réponse va de {pct_fr(tri_m.iloc[0]['taux (%)'])} ({tri_m.iloc[0]['groupe']}) à "
+                f"{pct_fr(tri_m.iloc[-1]['taux (%)'])} ({tri_m.iloc[-1]['groupe']}). La part d'utilisateurs d'IA est "
+                "calculée sur ceux qui ont répondu ; on ne sait pas si les autres utilisent plus ou moins l'IA. "
+                "S'y ajoute l'auto-sélection : les participants ont choisi de répondre à l'enquête.")
 
 with st.expander("Méthode, population et limites"):
     st.markdown(

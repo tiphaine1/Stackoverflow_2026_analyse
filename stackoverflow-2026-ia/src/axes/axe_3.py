@@ -201,3 +201,19 @@ def controle_recodage(df: pd.DataFrame) -> pd.DataFrame:
         lignes.append({"question": colonne, "réponses": len(brut), "non reconnues": len(non),
                        "exemples non reconnus": " | ".join(non.astype(str).unique()[:3])})
     return pd.DataFrame(lignes)
+
+
+def taux_reponse(df: pd.DataFrame, groupe: str, question: str = "AITrust", min_n: int = 30) -> pd.DataFrame:
+    """Qui manque ? Pour chaque groupe : effectif du groupe, nombre ayant répondu à `question`,
+    taux de réponse (%) et intervalle de confiance à 95 %. Groupes de moins de min_n personnes écartés."""
+    d = pd.DataFrame({"g": df[groupe], "r": df[question].notna()}).dropna(subset=["g"])
+    lignes = []
+    for nom, sous in d.groupby("g", observed=True):
+        n = len(sous)
+        if n < min_n:
+            continue
+        pct = 100 * sous["r"].mean()
+        bas, haut = intervalle(pct, n)
+        lignes.append({"groupe": str(nom), "n groupe": n, "n réponses": int(sous["r"].sum()),
+                       "taux (%)": pct, "IC bas": bas, "IC haut": haut})
+    return pd.DataFrame(lignes, columns=["groupe", "n groupe", "n réponses", "taux (%)", "IC bas", "IC haut"])

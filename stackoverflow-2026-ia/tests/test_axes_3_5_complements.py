@@ -121,3 +121,17 @@ def test_comparer_zones_axe5():
     assert res.loc["Au moins un outil d'IA", "pct A"] == 100 and res.loc["Au moins un outil d'IA", "pct B"] == 0
     assert res.loc["Au moins un outil d'IA", "écart établi"]
     assert not res.loc["18-34 ans", "écart établi"]
+
+
+def test_taux_reponse_axe3():
+    df = pd.DataFrame({"Age": ["A"] * 40 + ["B"] * 5,
+                       "AITrust": ["I do not trust it"] * 10 + [None] * 30 + ["Not sure"] * 5})
+    res = axe_3.taux_reponse(df, "Age")
+    assert list(res["groupe"]) == ["A"]
+    assert res.loc[0, "n groupe"] == 40 and res.loc[0, "n réponses"] == 10 and res.loc[0, "taux (%)"] == 25
+
+
+def test_taux_reponse_axe5():
+    df = pd.DataFrame({"Age": ["A"] * 50, "AISelect": ["General-purpose AI chat tools"] * 40 + [None] * 10})
+    res = axe_5.taux_reponse(df, "Age")
+    assert res.loc[0, "taux (%)"] == 80 and res.loc[0, "IC bas"] < 80 < res.loc[0, "IC haut"]
