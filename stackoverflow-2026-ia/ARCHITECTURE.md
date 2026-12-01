@@ -28,4 +28,5 @@ Voir `src/harmonisation.py`.
 
 - Axes 3 (confiance dans l'IA) et 5 (profil des développeurs) : [docs/architecture_axes_3_5.md](docs/architecture_axes_3_5.md), avec les pièges des données dans [docs/connaissances_axes_3_5.md](docs/connaissances_axes_3_5.md).
 - Axe 1 (utilisation de l'IA) : [docs/architecture_axe_1.md](docs/architecture_axe_1.md).
+- Axe 2 (outils d'IA) : [docs/architecture_axe_2.md](docs/architecture_axe_2.md).
 - Axe 4 (utilité perçue et freins) : [docs/architecture_axe_4.md](docs/architecture_axe_4.md).
