@@ -2,14 +2,21 @@
 
 import streamlit as st
 import plotly.express as px
+import plotly.graph_objects as go
+import pandas as pd
 
 from interface import reponses_2026
 from src.axes.axe_1 import (preparer_aiuse, preparer_aidaily,preparer_frequences_ai, preparer_sentiment_ai) 
 from src.components import afficher_carte_graphique, afficher_kpi
 from src.axes.axe_1 import (calculer_taux_adoption_aiuse,calculer_taux_usage_quotidien_ai,calculer_taux_sentiment_favorable_ai)
-from src.population import filtrer_france, decrire, MENTION_VOLONTAIRES
+from src.population import filtrer_france, decrire, Population, MENTION_VOLONTAIRES
 from src.theme import perimetre_france
 from src.axes.axe_1 import TRANCHES_AGE, filtrer_tranches_age
+from src.axes.axe_1 import (
+    DIMENSIONS_PROFIL, INDICATEURS_PAYS, ORDRE_USAGE_FR, OPINIONS_FAVORABLES_FR,
+    preparer_profil, taux_par_pays, usage_intensif_par_groupe, frequence_quotidienne_globale,
+    frequence_quotidienne_par_profil, croiser_sentiment_usage, taux_favorable_par_usage
+)
 
 # set_page_config doit être la toute première commande Streamlit
 st.set_page_config(
@@ -43,6 +50,58 @@ def couper(texte):
         return texte
     milieu = (len(mots) + 1) // 2
     return " ".join(mots[:milieu]) + "<br>" + " ".join(mots[milieu:])
+
+
+ECHELLE_VIOLET = ["#E9DDFB", "#C2A5ED", "#9870D8", "#6841B8", "#452483"]
+
+
+def cartes_retenir(cartes):
+    """Petites cartes « à retenir » en bas d'un onglet : liste de (titre, valeur, précision, couleur)."""
+    st.markdown("**Ce qu'il faut retenir de ce graphique**")
+    colonnes = st.columns(len(cartes))
+    for colonne, (titre, valeur, precision, couleur) in zip(colonnes, cartes):
+        with colonne:
+            kpi_compact(titre, valeur, precision, couleur)
+
+
+def legende_perso(qui, n):
+    """Population sous une figure dont l'effectif n'est pas celui d'une seule colonne."""
+    return Population(qui, 2026, int(n)).libelle()
+
+
+def carte_de_chaleur(valeurs, textes, colonnes, lignes, titre_barre, zmax, hauteur, survol):
+    """Carte de chaleur violette : une case par croisement, valeur écrite dans la case."""
+    fig = go.Figure(go.Heatmap(
+        z=valeurs.values.tolist(),
+        x=colonnes,
+        y=lignes,
+        zmin=0,
+        zmax=zmax,
+        colorscale=ECHELLE_VIOLET,
+        xgap=3,
+        ygap=3,
+        hoverongaps=False,
+        customdata=survol,
+        hovertemplate="%{y}<br>%{x}<br>%{customdata}<extra></extra>",
+        colorbar=dict(title=titre_barre, thickness=10, len=0.8)
+    ))
+    for i, ligne in enumerate(lignes):
+        for j, colonne in enumerate(colonnes):
+            valeur = valeurs.iloc[i, j]
+            if pd.isna(valeur):
+                continue
+            fig.add_annotation(
+                x=colonne, y=ligne, text=textes[i][j], showarrow=False,
+                font=dict(size=11, color="#FFFFFF" if valeur / zmax > 0.5 else "#30205E")
+            )
+    fig.update_yaxes(autorange="reversed", tickfont=dict(size=11))
+    fig.update_xaxes(side="top", tickfont=dict(size=10))
+    fig.update_layout(
+        height=hauteur, margin=dict(l=10, r=10, t=10, b=10),
+        paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
+        font=dict(family="Arial", color="#35205E")
+    )
+    return fig
 
 
 st.markdown("""
@@ -431,6 +490,70 @@ with onglet_usage:
     with st.expander("Voir les données"):
         st.dataframe(donnees_daily, hide_index=True)
 
+    # JAUGE — usage d'au moins 1 h par jour pour un groupe au choix
+    st.subheader("Qui utilise l'IA au moins 1 h par jour ?")
+    col_filtres, col_graphique = st.columns([1, 3])
+
+    with col_filtres:
+        dimension_jauge = st.selectbox(
+            "Comparer selon",
+            list(DIMENSIONS_PROFIL.keys()),
+            key="a1_jauge_dimension"
+        )
+        tableau_groupes = usage_intensif_par_groupe(df, dimension_jauge)
+        if tableau_groupes.empty:
+            groupe_jauge = None
+        else:
+            groupe_jauge = st.selectbox(
+                "Groupe affiché",
+                list(tableau_groupes["Groupe"]),
+                key=f"a1_jauge_groupe_{dimension_jauge}"
+            )
+
+    with col_graphique:
+        if groupe_jauge is None:
+            st.info("Aucun groupe n'a assez de répondants (30 minimum) avec les filtres actuels : élargissez-les.")
+        else:
+            ligne = tableau_groupes[tableau_groupes["Groupe"] == groupe_jauge].iloc[0]
+            fig_jauge = go.Figure(go.Indicator(
+                mode="gauge+number+delta",
+                value=float(ligne["Taux"]),
+                number=dict(suffix=" %", font=dict(size=40, color="#452483")),
+                delta=dict(reference=float(taux_usage_quotidien), suffix=" pts vs ensemble", valueformat=".1f"),
+                title=dict(text=f"{groupe_jauge}", font=dict(size=14)),
+                gauge=dict(
+                    axis=dict(range=[0, 100], ticksuffix=" %"),
+                    bar=dict(color="#6841B8"),
+                    bgcolor="#F1ECF8",
+                    threshold=dict(line=dict(color="#F39B38", width=4), thickness=0.8, value=float(taux_usage_quotidien))
+                )
+            ))
+            fig_jauge.update_layout(
+                height=HAUT_DONUT, margin=dict(l=30, r=30, t=60, b=10),
+                paper_bgcolor="rgba(0,0,0,0)", font=dict(family="Arial", color="#35205E")
+            )
+            st.plotly_chart(fig_jauge, use_container_width=True)
+            st.caption("Le trait orange marque le taux de l'ensemble des répondants du périmètre choisi.")
+
+    if groupe_jauge is not None:
+        st.caption(legende_perso(f"Répondants ({zone}) du groupe « {groupe_jauge} »", ligne["Répondants"]))
+        with st.expander("Voir les données"):
+            st.dataframe(tableau_groupes, hide_index=True)
+
+        profil_jauge = preparer_profil(df, dimension_jauge)
+        reponses_groupe = df.loc[profil_jauge == groupe_jauge, "AIDaily"].dropna()
+        part_4h = 100 * (reponses_groupe == "4+ hours/day").sum() / len(reponses_groupe)
+        meilleur = tableau_groupes.sort_values("Taux").iloc[-1]
+        plus_bas = tableau_groupes.sort_values("Taux").iloc[0]
+        ecart = float(ligne["Taux"]) - float(taux_usage_quotidien)
+        cartes_retenir([
+            ("Écart avec l'ensemble", f"{ecart:+.1f} points", f"{groupe_jauge} : {ligne['Taux']:.1f} % contre {taux_usage_quotidien} %", "#6841B8"),
+            ("Usage très intensif", f"{part_4h:.1f} %", f"du groupe « {groupe_jauge} » : 4 h ou plus par jour", "#9875E5"),
+            ("Groupe le plus intensif", f"{meilleur['Taux']:.0f} %",
+             f"{meilleur['Groupe']} (le plus bas : {plus_bas['Groupe']}, {plus_bas['Taux']:.0f} %)", "#F39B38")
+        ])
+
+
 # COLONNE DROITE — ADOPTION DE L'IA
 
 with onglet_adoption:
@@ -512,6 +635,74 @@ with onglet_adoption:
 
     with st.expander("Voir les données"):
         st.dataframe(donnees, hide_index=True)
+
+    # CARTE DU MONDE — indicateur au choix, pays assez représentés
+    st.subheader("Où l'IA est-elle la plus présente ?")
+    col_filtres, col_graphique = st.columns([1, 3])
+
+    with col_filtres:
+        indicateur_carte = st.selectbox(
+            "Indicateur à comparer",
+            list(INDICATEURS_PAYS.keys()),
+            key="a1_carte_indicateur"
+        )
+        min_carte = st.slider(
+            "Répondants minimum par pays",
+            min_value=20, max_value=300, value=50, step=10,
+            key="a1_carte_min",
+            help="Un pays n'apparaît que s'il compte assez de répondants : sinon son pourcentage serait peu fiable."
+        )
+
+    tableau_pays = taux_par_pays(df, indicateur_carte, min_carte)
+
+    with col_graphique:
+        if len(tableau_pays) < 2:
+            st.info("Moins de deux pays n'atteignent ce seuil avec les filtres actuels : "
+                    "passez en « tous pays », choisissez moins de tranches d'âge ou baissez le seuil.")
+        else:
+            fig_carte = px.choropleth(
+                tableau_pays,
+                locations="Pays",
+                locationmode="country names",
+                color="Taux",
+                hover_name="Pays",
+                hover_data={"Pays": False, "Taux": ":.1f", "Répondants": True},
+                color_continuous_scale=ECHELLE_VIOLET,
+                projection="natural earth"
+            )
+            fig_carte.update_layout(
+                height=HAUT_ADOPTION + 40,
+                margin=dict(l=0, r=0, t=0, b=0),
+                paper_bgcolor="rgba(0,0,0,0)",
+                font=dict(family="Arial", color="#35205E"),
+                coloraxis_colorbar=dict(title="%", thickness=10, len=0.7)
+            )
+            fig_carte.update_geos(
+                showframe=False, lataxis_range=[-58, 84],
+                showcountries=True, countrycolor="#FFFFFF",
+                showland=True, landcolor="#F1ECF8",
+                showocean=True, oceancolor="#FFFFFF",
+                showcoastlines=True, coastlinecolor="#FFFFFF"
+            )
+            st.plotly_chart(fig_carte, use_container_width=True)
+
+    if len(tableau_pays) >= 2:
+        st.caption(legende_perso(
+            f"Répondants ({zone}) des {len(tableau_pays)} pays d'au moins {min_carte} répondants",
+            tableau_pays["Répondants"].sum()
+        ))
+        with st.expander("Voir les données"):
+            st.dataframe(tableau_pays, hide_index=True)
+
+        premier = tableau_pays.iloc[0]
+        dernier = tableau_pays.iloc[-1]
+        cartes_retenir([
+            ("Pays en tête", f"{premier['Taux']:.0f} %", f"{premier['Pays']} ({premier['Répondants']} répondants)", "#6841B8"),
+            ("Pays le plus bas", f"{dernier['Taux']:.0f} %", f"{dernier['Pays']} ({dernier['Répondants']} répondants)", "#9875E5"),
+            ("Écart entre les deux", f"{premier['Taux'] - dernier['Taux']:.0f} points",
+             f"Médiane des {len(tableau_pays)} pays : {tableau_pays['Taux'].median():.0f} %", "#F39B38")
+        ])
+
 
 # SECTION  FREQUENCE D'UTILISATION ET SENTIMENT IA
 
@@ -605,6 +796,51 @@ with onglet_outils:
 
     with st.expander("Voir les données"):
         st.dataframe(donnees_freq, hide_index=True)
+
+    # CARTE DE CHALEUR — part d'utilisateurs quotidiens par type d'outil et par profil
+    st.subheader("Qui utilise quels outils chaque jour ?")
+    col_filtres, col_graphique = st.columns([1, 3])
+
+    with col_filtres:
+        dimension_outils = st.selectbox(
+            "Regrouper les répondants par",
+            list(DIMENSIONS_PROFIL.keys()),
+            key="a1_heat_outils_dimension"
+        )
+        st.caption("Une case reste vide quand moins de 30 personnes ont répondu pour ce croisement.")
+
+    taux_outils, effectifs_outils = frequence_quotidienne_par_profil(df, dimension_outils)
+
+    with col_graphique:
+        if taux_outils.isna().all().all():
+            st.info("Aucune case n'atteint 30 répondants avec les filtres actuels : élargissez-les.")
+        else:
+            textes = [[("" if pd.isna(v) else f"{v:.0f} %") for v in ligne] for ligne in taux_outils.values]
+            survol = [[f"{int(n)} répondants" for n in ligne] for ligne in effectifs_outils.values]
+            fig_chaleur = carte_de_chaleur(
+                taux_outils, textes, list(taux_outils.columns), list(taux_outils.index),
+                "% quotidien", 100, HAUT_FREQ_SENTIMENT - 40, survol
+            )
+            st.plotly_chart(fig_chaleur, use_container_width=True)
+
+    if not taux_outils.isna().all().all():
+        st.caption(
+            f"Population : Utilisateurs de chaque type d'outil ({zone}), groupés par {dimension_outils.lower()} · "
+            f"Enquête 2026 · jusqu'à {int(effectifs_outils.values.max())} répondants par case. {MENTION_VOLONTAIRES}"
+        )
+        with st.expander("Voir les données"):
+            st.dataframe(taux_outils.round(1).reset_index().rename(columns={"index": "Groupe"}), hide_index=True)
+
+        globale = frequence_quotidienne_globale(df).dropna()
+        empilee = taux_outils.stack()
+        outil_haut, outil_bas = globale.idxmax(), globale.idxmin()
+        groupe_max, outil_max = empilee.idxmax()
+        cartes_retenir([
+            ("Outil le plus quotidien", f"{globale.max():.0f} %", f"{outil_haut} : part d'utilisateurs quotidiens", "#6841B8"),
+            ("Outil le moins quotidien", f"{globale.min():.0f} %", f"{outil_bas}", "#9875E5"),
+            ("Case la plus assidue", f"{empilee.max():.0f} %", f"{groupe_max} · {outil_max}", "#F39B38")
+        ])
+
 
 # GRAPHIQUE 2  SENTIMENT ENVERS L'IA
 
@@ -703,4 +939,59 @@ with onglet_perception:
 
     with st.expander("Voir les données"):
         st.dataframe(donnees_sentiment, hide_index=True)
+
+    # CARTE DE CHALEUR — opinion envers l'IA selon le temps d'usage quotidien
+    st.subheader("L'opinion change-t-elle avec le temps d'usage ?")
+    col_filtres, col_graphique = st.columns([1, 3])
+
+    with col_filtres:
+        lecture = st.radio(
+            "Lire le tableau en",
+            ["% par durée d'usage", "% par opinion", "Nombre de répondants"],
+            key="a1_heat_lecture",
+            help="« % par durée d'usage » : chaque colonne fait 100 %. « % par opinion » : chaque ligne fait 100 %."
+        )
+
+    effectifs_croises, pourcentages_colonne = croiser_sentiment_usage(df, "colonne")
+    _, pourcentages_ligne = croiser_sentiment_usage(df, "ligne")
+    total_croise = int(effectifs_croises.values.sum())
+
+    with col_graphique:
+        if total_croise == 0:
+            st.info("Personne n'a répondu aux deux questions avec les filtres actuels : élargissez-les.")
+        else:
+            if lecture == "% par durée d'usage":
+                valeurs, zmax = pourcentages_colonne, 100
+            elif lecture == "% par opinion":
+                valeurs, zmax = pourcentages_ligne, 100
+            else:
+                valeurs, zmax = effectifs_croises.astype(float), max(float(effectifs_croises.values.max()), 1.0)
+            suffixe = "" if lecture == "Nombre de répondants" else " %"
+            textes = [[("" if pd.isna(v) else f"{v:.0f}{suffixe}") for v in ligne] for ligne in valeurs.values]
+            survol = [[f"{int(n)} répondants" for n in ligne] for ligne in effectifs_croises.values]
+            fig_croise = carte_de_chaleur(
+                valeurs, textes, list(valeurs.columns), list(valeurs.index),
+                "Répondants" if suffixe == "" else "%", zmax, HAUT_FREQ_SENTIMENT - 20, survol
+            )
+            st.plotly_chart(fig_croise, use_container_width=True)
+
+    if total_croise > 0:
+        st.caption(legende_perso(
+            f"Répondants ({zone}) ayant donné une opinion et un temps d'usage (« Ne sait pas » exclu)", total_croise
+        ))
+        with st.expander("Voir les données"):
+            st.dataframe(effectifs_croises.reset_index().rename(columns={"AISentiment": "Opinion"}), hide_index=True)
+
+        favorable = taux_favorable_par_usage(effectifs_croises)
+        intensifs = favorable.get("4 heures ou plus par jour")
+        legers = favorable.get("Moins d'1 heure, pas tous les jours")
+        n_intensifs = int(effectifs_croises["4 heures ou plus par jour"].sum())
+        n_legers = int(effectifs_croises["Moins d'1 heure, pas tous les jours"].sum())
+        favorable_global = 100 * effectifs_croises.loc[OPINIONS_FAVORABLES_FR].values.sum() / total_croise
+        cartes_retenir([
+            ("Favorables : 4 h ou plus par jour", "n.d." if pd.isna(intensifs) else f"{intensifs:.0f} %", f"{n_intensifs} répondants", "#6841B8"),
+            ("Favorables : moins d'1 h, pas tous les jours", "n.d." if pd.isna(legers) else f"{legers:.0f} %", f"{n_legers} répondants", "#9875E5"),
+            ("Favorables : ensemble", f"{favorable_global:.0f} %", f"sur {total_croise} répondants", "#F39B38")
+        ])
+
 
