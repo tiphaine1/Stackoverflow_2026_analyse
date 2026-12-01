@@ -12,6 +12,7 @@ from src.axes.axe_1 import (  # noqa: E402
     calculer_taux_adoption_aiuse,
     calculer_taux_sentiment_favorable_ai,
     calculer_taux_usage_quotidien_ai,
+    filtrer_tranches_age,
     preparer_aidaily,
     preparer_aiuse,
     preparer_frequences_ai,
@@ -114,3 +115,17 @@ def test_les_fonctions_ne_modifient_pas_le_dataframe_d_entree():
     preparer_frequences_ai(df)
     calculer_taux_adoption_aiuse(df)
     pd.testing.assert_frame_equal(df, avant)
+
+
+# ---------------------------------------------------------------- filtre tranche d'âge
+
+def test_filtrer_tranches_age():
+    df = pd.DataFrame({"Age": ["18-24 years old", "25-34 years old", "25-34 years old", "65 years or older"]})
+    resultat = filtrer_tranches_age(df, ["25-34 ans", "65 ans et plus"])
+    assert list(resultat["Age"]) == ["25-34 years old", "25-34 years old", "65 years or older"]
+
+
+def test_filtrer_tranches_age_liste_vide_garde_tout():
+    df = pd.DataFrame({"Age": ["18-24 years old", "25-34 years old"]})
+    assert len(filtrer_tranches_age(df, [])) == 2
+    assert len(df) == 2  # l'entrée n'est pas modifiée
