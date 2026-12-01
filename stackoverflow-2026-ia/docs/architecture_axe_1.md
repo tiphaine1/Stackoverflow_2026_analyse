@@ -21,7 +21,8 @@ Ce document complète `ARCHITECTURE.md` pour l'axe 1.
 | Adoption de l'IA dans les organisations (barres horizontales) | `pages/1_Utilisation_de_l’IA.py` | `src/axes/axe_1.py` | `preparer_aiuse` |
 | Fréquence d'utilisation selon les outils (barres groupées) | `pages/1_Utilisation_de_l’IA.py` | `src/axes/axe_1.py` | `preparer_frequences_ai` |
 | Attitude face à l'IA (barres, de défavorable à favorable) | `pages/1_Utilisation_de_l’IA.py` | `src/axes/axe_1.py` | `preparer_sentiment_ai` |
-| Bloc « À retenir » (3 chiffres et un message) | `pages/1_Utilisation_de_l’IA.py` | résultats ci-dessus | |
+| Filtre « Tranche d'âge » (barre latérale) | `pages/1_Utilisation_de_l’IA.py` | `src/axes/axe_1.py` | `filtrer_tranches_age`, `TRANCHES_AGE` |
+| Voir les données sous chaque graphique | `pages/1_Utilisation_de_l’IA.py` | résultats des fonctions `preparer_*` | `st.expander`, `st.dataframe` |
 | Comptage, effectifs et pourcentages d'une colonne | | `src/harmonisation.py` | `preparer_donnees_categorielle` |
 
 Les quatre fonctions `preparer_*` renvoient un tableau pandas `Categorie`, `Effectif`, `Pourcentage` (et `Outil` pour les fréquences), avec les libellés déjà traduits en français (dictionnaires `TRADUCTIONS_AIUSE`, `TRADUCTIONS_AIDAILY`, `TRADUCTIONS_AIFREQ`, `TRADUCTIONS_SENTIMENT`). La page ne fait que mettre en forme.
@@ -40,20 +41,21 @@ data/survey_results_public_2026.csv        (téléchargé au premier lancement d
 
 ## Mise en page
 
-Une seule page, sans onglet, pensée pour tenir sur un écran :
+Une seule page : un en-tête, trois indicateurs, puis quatre onglets. Chaque onglet tient sur un écran.
 
-1. un en-tête sur une ligne (le bouton « France seulement » est dans la barre latérale) ;
+1. un en-tête sur une ligne (le bouton « France seulement » et le filtre « Tranche d'âge » sont dans la barre latérale) ;
 2. trois indicateurs compacts (`kpi_compact`) ;
-3. à gauche, le temps d'utilisation quotidienne (anneau et légende) ; à droite, l'adoption dans les organisations ;
-4. la fréquence d'utilisation par outil et l'attitude face à l'IA, côte à côte ;
-5. le bloc « À retenir ».
+3. quatre onglets : « Adoption » (adoption dans les organisations), « Temps d'usage » (anneau et légende), « Outils d'IA » (fréquence d'utilisation par outil) et « Perception » (attitude face à l'IA) ;
+4. sous chaque graphique : la légende de population, puis un volet « Voir les données » qui affiche le tableau pandas du graphique ;
+5. pas de bloc « À retenir » : les trois indicateurs du haut tiennent lieu de synthèse.
 
-Les hauteurs des graphiques sont des constantes en haut de la page (`HAUT_DONUT`, `HAUT_ADOPTION`, `HAUT_FREQ_SENTIMENT`) : on les baisse si la page dépasse l'écran. `couper()` coupe les libellés longs en deux lignes pour éviter les étiquettes inclinées.
+Les hauteurs des graphiques sont des constantes en haut de la page (`HAUT_DONUT`, `HAUT_ADOPTION`, `HAUT_FREQ_SENTIMENT`) : chaque onglet ne montre qu'un graphique, elles sont donc plus grandes qu'avant. `couper()` coupe les libellés longs en deux lignes pour éviter les étiquettes inclinées.
 
 ## Cache et session
 
 - **Cache** (`@st.cache_data`) : le chargement du CSV (`load_survey_data` et `reponses_2026`). Le fichier de 120 Mo n'est lu qu'une fois par session serveur. Les calculs de l'axe sont rapides et ne sont pas mis en cache.
 - **Session** (`st.session_state`) : `perimetre_france`, le périmètre « France seulement » (bouton de la barre latérale, fonction commune `perimetre_france` de `src/theme.py`), partagé avec les axes 2 à 5. Sans le bouton, toutes les figures portent sur l'ensemble des répondants.
+- **Filtre propre à l'axe** : `a1_tranches_age`, les tranches d'âge choisies dans la barre latérale (aucune sélection = toutes les tranches). Il s'applique après le filtre France et avant tout calcul (`filtrer_tranches_age`) : indicateurs, graphiques, tableaux et légendes suivent. La légende de population cite la tranche choisie.
 
 ## Choix de méthode
 
@@ -69,12 +71,11 @@ Les hauteurs des graphiques sont des constantes en haut de la page (`HAUT_DONUT`
 ## Points de vigilance
 
 - Les axes de certains graphiques sont fixés à la main (`xaxis_range=[0, 35]` pour l'adoption, `range=[0, 40]` pour l'attitude) : si les données changent, une barre peut dépasser.
-- Le bloc « À retenir » dit « des développeurs utilisent l'IA dans leur environnement professionnel » à partir du taux d'adoption, alors que `AIUse` décrit la politique de l'organisation. La formule est à nuancer à l'oral ou à reformuler.
-- Les fonctions de taux divisent par le nombre de réponses : sur un périmètre sans réponse (petit pays sur l'accueil), elles lèvent `ZeroDivisionError`. L'accueil l'intercepte ; le filtre France de l'axe 1 n'est pas concerné (511 à 794 répondants).
+- Les fonctions de taux divisent par le nombre de réponses : si les filtres ne laissent aucune réponse (par exemple France et « Non précisé »), elles lèvent `ZeroDivisionError`. La page l'intercepte et affiche un avertissement au lieu d'une erreur. L'accueil fait de même pour les petits pays.
 
 ## Tests
 
-`tests/test_axe_1.py` (9 tests, données fictives avec les libellés réels de 2026) : taux d'adoption (valeurs manquantes et « Not sure »), tolérance aux espaces, taux d'usage quotidien, taux d'opinion favorable, traduction et pourcentages de `preparer_aiuse`, `preparer_aidaily` et `preparer_sentiment_ai`, fréquences par outil (un bloc par outil, somme à 100 %, outil absent omis), et vérification que les fonctions ne modifient pas le tableau d'entrée.
+`tests/test_axe_1.py` (11 tests, données fictives avec les libellés réels de 2026) : taux d'adoption (valeurs manquantes et « Not sure »), tolérance aux espaces, taux d'usage quotidien, taux d'opinion favorable, traduction et pourcentages de `preparer_aiuse`, `preparer_aidaily` et `preparer_sentiment_ai`, fréquences par outil (un bloc par outil, somme à 100 %, outil absent omis), et vérification que les fonctions ne modifient pas le tableau d'entrée. Deux tests couvrent le filtre par tranche d'âge (sélection de tranches et liste vide).
 
 ## Exploration
 
