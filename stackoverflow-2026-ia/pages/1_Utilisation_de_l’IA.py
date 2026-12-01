@@ -2,7 +2,6 @@
 
 import streamlit as st
 import plotly.express as px
-import textwrap
 
 from interface import reponses_2026
 from src.axes.axe_1 import (preparer_aiuse, preparer_aidaily,preparer_frequences_ai, preparer_sentiment_ai) 
@@ -10,6 +9,7 @@ from src.components import afficher_carte_graphique, afficher_kpi
 from src.axes.axe_1 import (calculer_taux_adoption_aiuse,calculer_taux_usage_quotidien_ai,calculer_taux_sentiment_favorable_ai)
 from src.population import filtrer_france, decrire, MENTION_VOLONTAIRES
 from src.theme import perimetre_france
+from src.axes.axe_1 import TRANCHES_AGE, filtrer_tranches_age
 
 # set_page_config doit être la toute première commande Streamlit
 st.set_page_config(
@@ -18,9 +18,9 @@ st.set_page_config(
 )
 
 # HAUTEURS DES GRAPHES (en pixels) : à baisser si la page dépasse votre écran
-HAUT_DONUT = 215
-HAUT_ADOPTION = 215
-HAUT_FREQ_SENTIMENT = 270
+HAUT_DONUT = 300
+HAUT_ADOPTION = 340
+HAUT_FREQ_SENTIMENT = 380
 
 
 
@@ -243,9 +243,21 @@ df = reponses_2026()
 
 # Périmètre : tous pays ou France seulement (même filtre que les autres axes, gardé en session)
 france = perimetre_france()
+
+# Second filtre, propre à cet axe : tranche d'âge (aucune sélection = toutes les tranches)
+tranches = st.sidebar.multiselect(
+    "Tranche d'âge",
+    list(TRANCHES_AGE.values()),
+    key="a1_tranches_age",
+    placeholder="Toutes les tranches"
+)
+
 if france:
     df = filtrer_france(df)
+df = filtrer_tranches_age(df, tranches)
 zone = "France" if france else "tous pays"
+if tranches:
+    zone += " · " + ", ".join(tranches)
 if df.empty:
     st.warning("Aucun répondant pour ce périmètre.")
     st.stop()
@@ -258,11 +270,16 @@ def legende_population(colonne):
 
 
 # Calcul du KPI adoption de l'IA
-taux_adoption = calculer_taux_adoption_aiuse(df)
-# Calcul du KPI utilisation quotidienne de l'IA
-taux_usage_quotidien = calculer_taux_usage_quotidien_ai(df)
-# Calcul du KPI opinion favorable envers l'IA
-taux_sentiment_favorable = calculer_taux_sentiment_favorable_ai(df)
+try:
+    taux_adoption = calculer_taux_adoption_aiuse(df)
+    # Calcul du KPI utilisation quotidienne de l'IA
+    taux_usage_quotidien = calculer_taux_usage_quotidien_ai(df)
+    # Calcul du KPI opinion favorable envers l'IA
+    taux_sentiment_favorable = calculer_taux_sentiment_favorable_ai(df)
+except ZeroDivisionError:
+    # Filtres trop restrictifs : aucune réponse exploitable aux questions de l'axe
+    st.warning("Pas assez de réponses à ces questions pour ce périmètre : élargissez les filtres.")
+    st.stop()
 
 # Affichage du KPI (3 indicateurs : 3 colonnes)
 col1, col2, col3 = st.columns(3)
@@ -300,15 +317,14 @@ donnees = preparer_aiuse(df)
 # DISPOSITION — DONUT + ADOPTION COTE A COTE
 
 
-col_donut_adoption, col_graph_adoption = st.columns(
-    [1, 1],
-    gap="medium"
+onglet_adoption, onglet_usage, onglet_outils, onglet_perception = st.tabs(
+    ["Adoption", "Temps d'usage", "Outils d'IA", "Perception"]
 )
 
 
 # COLONNE GAUCHE — DONUT + LEGENDE
 
-with col_donut_adoption:
+with onglet_usage:
 
     st.subheader("Temps d'utilisation quotidienne de l'IA")
 
@@ -412,9 +428,12 @@ with col_donut_adoption:
 
     st.caption(legende_population("AIDaily"))
 
+    with st.expander("Voir les données"):
+        st.dataframe(donnees_daily, hide_index=True)
+
 # COLONNE DROITE — ADOPTION DE L'IA
 
-with col_graph_adoption:
+with onglet_adoption:
 
     fig = px.bar(
         donnees,
@@ -491,15 +510,15 @@ with col_graph_adoption:
 
     st.caption(legende_population("AIUse"))
 
+    with st.expander("Voir les données"):
+        st.dataframe(donnees, hide_index=True)
+
 # SECTION  FREQUENCE D'UTILISATION ET SENTIMENT IA
 
-st.subheader("Fréquence d'utilisation et perception de l'IA")
-
-col_freq, col_sentiment = st.columns(2)
 
 # GRAPHIQUE 1  FREQUENCE D'UTILISATION DES OUTILS IA
 
-with col_freq:
+with onglet_outils:
 
     donnees_freq = preparer_frequences_ai(df)
 
@@ -584,9 +603,12 @@ with col_freq:
         f"{min(n_outils)} à {max(n_outils)} répondants selon l'outil. {MENTION_VOLONTAIRES}"
     )
 
+    with st.expander("Voir les données"):
+        st.dataframe(donnees_freq, hide_index=True)
+
 # GRAPHIQUE 2  SENTIMENT ENVERS L'IA
 
-with col_sentiment:
+with onglet_perception:
 
     donnees_sentiment = preparer_sentiment_ai(df)
 
@@ -679,62 +701,6 @@ with col_sentiment:
 
     st.caption(legende_population("AISentiment"))
 
+    with st.expander("Voir les données"):
+        st.dataframe(donnees_sentiment, hide_index=True)
 
-donnees_4h = donnees_daily[
-    donnees_daily["Categorie"].str.contains("4 heures ou plus", case=False, na=False)
-]
-
-taux_4h = donnees_4h["Pourcentage"].sum()
-
-html_retenir = f"""
-<div style="background:linear-gradient(110deg,#F2ECFC,#E8DDF8);border-radius:14px;padding:10px 18px;margin:4px 0 0;">
-
-<div style="font-size:15px;font-weight:700;color:#30205E;margin-bottom:4px;">
- À retenir
-</div>
-
-<div style="display:grid;grid-template-columns:1fr 1fr 1fr 1.3fr;gap:12px;align-items:center;">
-
-<div style="padding:2px 10px;">
-<div style="font-size:21px;font-weight:700;color:#6841B8;">
-{taux_adoption} %
-</div>
-<div style="font-size:12px;color:#30205E;margin-top:2px;line-height:1.35;">
-des développeurs utilisent l'IA dans leur environnement professionnel.
-</div>
-</div>
-
-<div style="padding:2px 10px;border-left:1px solid #D2C1EE;">
-<div style="font-size:21px;font-weight:700;color:#6841B8;">
-{taux_4h:.1f} %
-</div>
-<div style="font-size:12px;color:#30205E;margin-top:2px;line-height:1.35;">
-consacrent 4 heures ou plus par jour aux outils IA.
-</div>
-</div>
-
-<div style="padding:2px 10px;border-left:1px solid #D2C1EE;">
-<div style="font-size:21px;font-weight:700;color:#F39B38;">
-{taux_sentiment_favorable} %
-</div>
-<div style="font-size:12px;color:#30205E;margin-top:2px;line-height:1.35;">
-expriment une opinion favorable envers l'IA.
-</div>
-</div>
-
-<div style="background:#30205E;color:white;border-radius:12px;padding:8px 14px;min-height:0;display:flex;align-items:center;">
-<div>
-<div style="font-size:12px;font-weight:600;line-height:1.4;">
-L'IA s'est largement installée dans le quotidien des développeurs,
-mais son usage intensif et l'adhésion à son égard restent des réalités différentes.
-</div>
-</div>
-
-</div>
-</div>
-"""
-
-st.markdown(
-    textwrap.dedent(html_retenir),
-    unsafe_allow_html=True
-)
