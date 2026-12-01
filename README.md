@@ -96,10 +96,10 @@ Pour le détail : [ARCHITECTURE.md](stackoverflow-2026-ia/ARCHITECTURE.md), [doc
 
 | Partie | Responsable |
 |---|---|
-| Tableau de bord principal, axe 1 : Utilisation de l'IA | Tiphaine |
+| Tableau de bord principal, axe 1 : Utilisation de l'IA | Tiphaine KENMOGNE |
 | Axe 2 : Outils d'IA | Badr BOUKH |
 | Axes 3 et 5 : Confiance dans l'IA, Profil des développeurs | Ayoub CHABBA |
-| Axe 4 : Utilité perçue et freins | Ismail |
+| Axe 4 : Utilité perçue et freins | Ismail JANBOUBI |
 
 Chaque axe a été développé sur sa propre branche (`axe-1` à `axe-5`) puis fusionné dans `main` : l'historique Git montre qui a fait quoi.
 
