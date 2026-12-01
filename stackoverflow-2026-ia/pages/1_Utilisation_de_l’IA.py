@@ -55,6 +55,14 @@ def couper(texte):
 ECHELLE_VIOLET = ["#E9DDFB", "#C2A5ED", "#9870D8", "#6841B8", "#452483"]
 
 
+def afficher_large(fig, cle):
+    """Affiche un graphique sur toute la largeur, quelle que soit la version de Streamlit (même méthode que l'accueil)."""
+    try:
+        st.plotly_chart(fig, width="stretch", key=cle)
+    except TypeError:
+        st.plotly_chart(fig, use_container_width=True, key=cle)
+
+
 def cartes_retenir(cartes):
     """Petites cartes « à retenir » en bas d'un onglet : liste de (titre, valeur, précision, couleur)."""
     st.markdown("**Ce qu'il faut retenir de ce graphique**")
@@ -532,7 +540,7 @@ with onglet_usage:
                 height=HAUT_DONUT, margin=dict(l=30, r=30, t=60, b=10),
                 paper_bgcolor="rgba(0,0,0,0)", font=dict(family="Arial", color="#35205E")
             )
-            st.plotly_chart(fig_jauge, use_container_width=True)
+            afficher_large(fig_jauge, "a1_jauge_usage")
             st.caption("Le trait orange marque le taux de l'ensemble des répondants du périmètre choisi.")
 
     if groupe_jauge is not None:
@@ -678,15 +686,14 @@ with onglet_adoption:
                 coloraxis_colorbar=dict(title="%", thickness=10, len=0.7)
             )
             fig_carte.update_geos(
-                showframe=False, fitbounds=False,
-                projection_rotation=dict(lon=0),
-                lonaxis_range=[-180, 180], lataxis_range=[-58, 84],
+                showframe=False, bgcolor="rgba(0,0,0,0)",
+                lataxis_range=[-58, 84],
                 showcountries=True, countrycolor="#FFFFFF",
                 showland=True, landcolor="#F1ECF8",
                 showocean=True, oceancolor="#FFFFFF",
                 showcoastlines=True, coastlinecolor="#FFFFFF"
             )
-            st.plotly_chart(fig_carte, use_container_width=True)
+            afficher_large(fig_carte, "a1_carte_pays")
 
     if len(tableau_pays) >= 2:
         st.caption(legende_perso(
@@ -823,7 +830,7 @@ with onglet_outils:
                 taux_outils, textes, list(taux_outils.columns), list(taux_outils.index),
                 "% quotidien", 100, HAUT_FREQ_SENTIMENT - 40, survol
             )
-            st.plotly_chart(fig_chaleur, use_container_width=True)
+            afficher_large(fig_chaleur, "a1_chaleur_outils")
 
     if not taux_outils.isna().all().all():
         st.caption(
@@ -975,7 +982,7 @@ with onglet_perception:
                 valeurs, textes, list(valeurs.columns), list(valeurs.index),
                 "Répondants" if suffixe == "" else "%", zmax, HAUT_FREQ_SENTIMENT - 20, survol
             )
-            st.plotly_chart(fig_croise, use_container_width=True)
+            afficher_large(fig_croise, "a1_chaleur_opinion")
 
     if total_croise > 0:
         st.caption(legende_perso(
