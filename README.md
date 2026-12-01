@@ -5,7 +5,7 @@
 Application d'analyse interactive (Streamlit) construite à partir de l'enquête annuelle **Stack Overflow Developer Survey 2026**, dans le cadre du projet final du module de data visualisation.
 
 - **Application en ligne :** https://stackoverflow-2026-ia.streamlit.app/
-- **Commanditaire :** _à renseigner_
+- **Commanditaire :** direction technique d'une organisation qui doit décider comment équiper ses développeurs en outils d'IA
 - **Données :** 30 903 répondants issus de 169 pays (enquête 2026)
 
 ## Ce que contient l'application
