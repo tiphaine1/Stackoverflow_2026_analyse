@@ -12,11 +12,18 @@ from src.axes.axe_1 import (  # noqa: E402
     calculer_taux_adoption_aiuse,
     calculer_taux_sentiment_favorable_ai,
     calculer_taux_usage_quotidien_ai,
+    croiser_sentiment_usage,
     filtrer_tranches_age,
+    frequence_quotidienne_globale,
+    frequence_quotidienne_par_profil,
     preparer_aidaily,
     preparer_aiuse,
     preparer_frequences_ai,
+    preparer_profil,
     preparer_sentiment_ai,
+    taux_favorable_par_usage,
+    taux_par_pays,
+    usage_intensif_par_groupe,
 )
 
 ORGA_OUTILS_APPROUVES = "My organization provides approved AI tools and guidance for how to use them"
@@ -129,3 +136,103 @@ def test_filtrer_tranches_age_liste_vide_garde_tout():
     df = pd.DataFrame({"Age": ["18-24 years old", "25-34 years old"]})
     assert len(filtrer_tranches_age(df, [])) == 2
     assert len(df) == 2  # l'entrée n'est pas modifiée
+
+
+# ---------------------------------------------------------------- comparaisons (carte, jauge, cartes de chaleur)
+
+def test_preparer_profil_age_exclut_non_precise():
+    df = pd.DataFrame({"Age": ["18-24 years old", "Prefer not to say", "65 years or older"]})
+    resultat = preparer_profil(df, "Tranche d'âge")
+    assert resultat.iloc[0] == "18-24 ans"
+    assert pd.isna(resultat.iloc[1])
+    assert resultat.iloc[2] == "65 ans et plus"
+
+
+def test_preparer_profil_experience():
+    df = pd.DataFrame({"YearsCode": ["3", "7", "15", "40", "Less than 1 year", None]})
+    resultat = preparer_profil(df, "Expérience de codage")
+    assert list(resultat.iloc[:4]) == ["0-4 ans", "5-9 ans", "10-19 ans", "20 ans et plus"]
+    assert resultat.iloc[4:].isna().all()
+
+
+def test_preparer_profil_taille_organisation():
+    df = pd.DataFrame({"OrgSize": ["20 to 99 employees", "I don\u2019t know", None]})
+    resultat = preparer_profil(df, "Taille de l'organisation")
+    assert resultat.iloc[0] == "20 à 99 salariés"
+    assert resultat.iloc[1:].isna().all()
+
+
+def test_preparer_profil_dimension_inconnue():
+    with pytest.raises(ValueError):
+        preparer_profil(pd.DataFrame({"Age": []}), "Couleur des yeux")
+
+
+def test_taux_par_pays_ecarte_les_petits_effectifs():
+    df = pd.DataFrame({
+        "Country": ["France"] * 4 + ["Italy"] * 2,
+        "AIDaily": ["4+ hours/day", "4+ hours/day", "<1 hour every day", "1-2 hours/day", "4+ hours/day", "4+ hours/day"],
+    })
+    resultat = taux_par_pays(df, "Usage de l'IA au moins 1 h par jour", min_repondants=3)
+    assert list(resultat["Pays"]) == ["France"]
+    assert resultat.loc[0, "Taux"] == 75.0
+    assert resultat.loc[0, "Répondants"] == 4
+
+
+def test_taux_par_pays_tri_decroissant_et_vide():
+    df = pd.DataFrame({
+        "Country": ["A", "A", "B", "B"],
+        "AISentiment": ["Very favorable", "Neutral", "Very favorable", "Very favorable"],
+    })
+    resultat = taux_par_pays(df, "Opinion favorable envers l'IA", min_repondants=2)
+    assert list(resultat["Pays"]) == ["B", "A"]
+    vide = taux_par_pays(df, "Opinion favorable envers l'IA", min_repondants=10)
+    assert vide.empty and list(vide.columns) == ["Pays", "Taux", "Répondants"]
+
+
+def test_usage_intensif_par_groupe():
+    df = pd.DataFrame({
+        "Age": ["18-24 years old"] * 3 + ["25-34 years old"] * 2,
+        "AIDaily": ["4+ hours/day", "<1 hour every day", "1-2 hours/day", "4+ hours/day", "4+ hours/day"],
+    })
+    resultat = usage_intensif_par_groupe(df, "Tranche d'âge", min_repondants=3)
+    assert list(resultat["Groupe"]) == ["18-24 ans"]
+    assert round(resultat.loc[0, "Taux"], 1) == 66.7
+
+
+def test_frequence_quotidienne_globale_et_par_profil():
+    df = pd.DataFrame({
+        "Age": ["18-24 years old"] * 4,
+        "AIFreq_1": ["Daily", "Daily", "Weekly", "Daily"],
+        "AIFreq_2": ["Weekly", None, None, None],
+        "AIFreq_3": [None] * 4,
+        "AIFreq_4": [None] * 4,
+    })
+    globale = frequence_quotidienne_globale(df)
+    assert globale["Assistants de codage IA"] == 75.0
+    assert pd.isna(globale["Agents IA / workflows"])
+    taux, effectifs = frequence_quotidienne_par_profil(df, "Tranche d'âge", min_repondants=3)
+    assert taux.loc["18-24 ans", "Assistants de codage IA"] == 75.0
+    assert pd.isna(taux.loc["18-24 ans", "Chats IA généralistes"])  # un seul répondant : sous le seuil
+    assert effectifs.loc["18-24 ans", "Assistants de codage IA"] == 4
+
+
+def test_croiser_sentiment_usage_et_taux_favorable():
+    df = pd.DataFrame({
+        "AISentiment": ["Very favorable", "Somewhat unfavorable", "Not sure", "Very favorable", None],
+        "AIDaily": ["4+ hours/day", "4+ hours/day", "4+ hours/day", "<1 hour every day", "4+ hours/day"],
+    })
+    effectifs, pourcentages = croiser_sentiment_usage(df)
+    assert effectifs.values.sum() == 3  # « Not sure » et réponses manquantes écartés
+    assert pourcentages.loc["Très favorable", "4 heures ou plus par jour"] == 50.0
+    favorable = taux_favorable_par_usage(effectifs)
+    assert favorable["4 heures ou plus par jour"] == 50.0
+    assert favorable["Moins d'1 heure chaque jour"] == 100.0
+    _, par_ligne = croiser_sentiment_usage(df, lire_par="ligne")
+    assert par_ligne.loc["Très favorable"].sum() == 100.0
+
+
+def test_croiser_sentiment_usage_donnees_vides():
+    df = pd.DataFrame({"AISentiment": pd.Series([], dtype=object), "AIDaily": pd.Series([], dtype=object)})
+    effectifs, pourcentages = croiser_sentiment_usage(df)
+    assert effectifs.values.sum() == 0
+    assert pourcentages.isna().all().all()
