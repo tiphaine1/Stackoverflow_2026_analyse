@@ -2,7 +2,12 @@
 import plotly.express as px
 import streamlit as st
 from interface import reponses_2026
-from src.population import filtrer_france
+from src.population import filtrer_france, decrire
+from src.axes.axe_1 import (
+    calculer_taux_adoption_aiuse,
+    calculer_taux_usage_quotidien_ai,
+    calculer_taux_sentiment_favorable_ai,
+)
 
 
 # Série historique harmonisée (src/harmonisation.py) : tant que la fonction n'existe pas,
@@ -307,6 +312,7 @@ with col_langages:
     )
 
     afficher(fig_langages, "dash_langages")
+    st.caption(decrire(base, perimetre, 2026, "LanguagesHaveWorkedWith").libelle())
 
 # FUTURE CARTE DU MONDE — COLONNE DROITE
 
@@ -376,6 +382,7 @@ with col_carte:
     )
 
     afficher(fig_carte, "dash_carte")
+    st.caption(decrire(base, perimetre, 2026, "Country").libelle())
 
 # DEUXIEME LIGNE — NIVEAU D'ETUDES + SECTEURS
 
@@ -463,6 +470,7 @@ with col_education:
     )
 
     afficher(fig_education, "dash_education")
+    st.caption(decrire(base, perimetre, 2026, "Education").libelle())
 
 with col_secteur:
 
@@ -549,6 +557,57 @@ with col_secteur:
     )
 
     afficher(fig_secteurs, "dash_secteurs")
+    st.caption(decrire(base, perimetre, 2026, "Industry").libelle())
+
+# MESSAGE POUR LE COMMANDITAIRE : chiffres de la zone étudiée, calculés par la logique de l'axe 1
+SEUIL_MESSAGE = 30   # en dessous, trop peu de réponses pour en tirer un message
+
+
+def _taux(fonction):
+    """Taux de l'axe 1 pour la zone étudiée ; None s'il n'y a aucune réponse exploitable."""
+    try:
+        return fonction(base)
+    except ZeroDivisionError:
+        return None
+
+
+def _fr(valeur):
+    return f"{valeur:.1f}".replace(".", ",")
+
+
+colonnes_message = ["AIUse", "AIDaily", "AISentiment"]
+assez_de_reponses = all(
+    c in base.columns and int(base[c].notna().sum()) >= SEUIL_MESSAGE for c in colonnes_message
+)
+taux_adoption = _taux(calculer_taux_adoption_aiuse) if assez_de_reponses else None
+taux_quotidien = _taux(calculer_taux_usage_quotidien_ai) if assez_de_reponses else None
+taux_favorable = _taux(calculer_taux_sentiment_favorable_ai) if assez_de_reponses else None
+
+if None in (taux_adoption, taux_quotidien, taux_favorable):
+    texte_message = (
+        "Cette zone compte trop peu de réponses sur l'IA pour en tirer un message : "
+        "choisissez « Tous pays » ou une zone plus large."
+    )
+else:
+    texte_message = (
+        f"L'IA est présente dans <b>{_fr(taux_adoption)} %</b> des organisations des répondants ; "
+        f"<b>{_fr(taux_quotidien)} %</b> des répondants à la question l'utilisent au moins 1 h par jour et "
+        f"<b>{_fr(taux_favorable)} %</b> des opinions exprimées envers l'IA sont favorables. "
+        "Adoption, usage intensif et adhésion sont trois réalités différentes : les cinq axes les détaillent."
+    )
+
+st.markdown(
+    '<div style="background:#30205E;color:#FFFFFF;border-radius:14px;padding:10px 20px;margin-top:10px;">'
+    '<div style="font-size:11px;font-weight:700;letter-spacing:0.06em;color:#F6C77E;margin-bottom:3px;">'
+    'MESSAGE POUR LE COMMANDITAIRE</div>'
+    f'<div style="font-size:14px;line-height:1.45;">{texte_message}</div>'
+    '</div>',
+    unsafe_allow_html=True
+)
+st.caption(
+    decrire(base, perimetre, 2026, "AIUse").libelle()
+    + ". Base variable selon l'indicateur ; perceptions déclarées."
+)
 
 # TROISIEME LIGNE — RECAPITULATIF DU PROJET
 axes_projet = [
