@@ -678,7 +678,9 @@ with onglet_adoption:
                 coloraxis_colorbar=dict(title="%", thickness=10, len=0.7)
             )
             fig_carte.update_geos(
-                showframe=False, lataxis_range=[-58, 84],
+                showframe=False, fitbounds=False,
+                projection_rotation=dict(lon=0),
+                lonaxis_range=[-180, 180], lataxis_range=[-58, 84],
                 showcountries=True, countrycolor="#FFFFFF",
                 showland=True, landcolor="#F1ECF8",
                 showocean=True, oceancolor="#FFFFFF",
