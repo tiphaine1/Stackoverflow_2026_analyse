@@ -8,6 +8,8 @@ from interface import reponses_2026
 from src.axes.axe_1 import (preparer_aiuse, preparer_aidaily,preparer_frequences_ai, preparer_sentiment_ai) 
 from src.components import afficher_carte_graphique, afficher_kpi
 from src.axes.axe_1 import (calculer_taux_adoption_aiuse,calculer_taux_usage_quotidien_ai,calculer_taux_sentiment_favorable_ai)
+from src.population import filtrer_france, decrire, MENTION_VOLONTAIRES
+from src.theme import perimetre_france
 
 # set_page_config doit être la toute première commande Streamlit
 st.set_page_config(
@@ -239,6 +241,21 @@ h4 {
 # Chargement des données
 df = reponses_2026()
 
+# Périmètre : tous pays ou France seulement (même filtre que les autres axes, gardé en session)
+france = perimetre_france()
+if france:
+    df = filtrer_france(df)
+zone = "France" if france else "tous pays"
+if df.empty:
+    st.warning("Aucun répondant pour ce périmètre.")
+    st.stop()
+
+
+def legende_population(colonne):
+    """Population sous une figure : qui, quelle année, combien de répondants (mention des volontaires incluse)."""
+    return decrire(df, f"Répondants ({zone})", 2026, colonne).libelle()
+
+
 
 # Calcul du KPI adoption de l'IA
 taux_adoption = calculer_taux_adoption_aiuse(df)
@@ -393,6 +410,8 @@ with col_donut_adoption:
                 unsafe_allow_html=True
             )
 
+    st.caption(legende_population("AIDaily"))
+
 # COLONNE DROITE — ADOPTION DE L'IA
 
 with col_graph_adoption:
@@ -470,10 +489,7 @@ with col_graph_adoption:
         use_container_width=True
     )
 
-    st.caption(
-        f"Base : {donnees['Effectif'].sum():,} répondants "
-        "ayant renseigné cette question."
-    )
+    st.caption(legende_population("AIUse"))
 
 # SECTION  FREQUENCE D'UTILISATION ET SENTIMENT IA
 
@@ -562,8 +578,10 @@ with col_freq:
         use_container_width=True
     )
 
+    n_outils = [int(df[c].notna().sum()) for c in ("AIFreq_1", "AIFreq_2", "AIFreq_3", "AIFreq_4")]
     st.caption(
-        "Base variable selon l'outil : répondants ayant renseigné la fréquence."
+        f"Population : Répondants ({zone}) · Enquête 2026 · "
+        f"{min(n_outils)} à {max(n_outils)} répondants selon l'outil. {MENTION_VOLONTAIRES}"
     )
 
 # GRAPHIQUE 2  SENTIMENT ENVERS L'IA
@@ -659,9 +677,7 @@ with col_sentiment:
         use_container_width=True
     )
 
-    st.caption(
-        f"Base : {donnees_sentiment['Effectif'].sum():,} répondants."
-    )
+    st.caption(legende_population("AISentiment"))
 
 
 donnees_4h = donnees_daily[
