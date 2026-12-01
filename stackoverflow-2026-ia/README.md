@@ -1,7 +1,7 @@
 # L'IA chez les développeurs : enquête Stack Overflow 2026
 
 **Problématique :** l'IA est-elle devenue un outil indispensable aux développeurs, ou suscite-t-elle encore de la méfiance ?
-**Commanditaire :** _à définir_
+**Commanditaire :** direction technique d'une organisation qui doit décider comment équiper ses développeurs en outils d'IA (commanditaire fictif du projet)
 
 Les répondants sont des volontaires à une enquête en ligne : les résultats ne représentent pas tous les développeurs.
 
