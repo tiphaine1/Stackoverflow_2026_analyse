@@ -42,7 +42,7 @@ data/survey_results_public_2026.csv        (téléchargé au premier lancement d
 
 Une seule page, sans onglet, pensée pour tenir sur un écran :
 
-1. un en-tête sur une ligne ;
+1. un en-tête sur une ligne (le bouton « France seulement » est dans la barre latérale) ;
 2. trois indicateurs compacts (`kpi_compact`) ;
 3. à gauche, le temps d'utilisation quotidienne (anneau et légende) ; à droite, l'adoption dans les organisations ;
 4. la fréquence d'utilisation par outil et l'attitude face à l'IA, côte à côte ;
@@ -53,7 +53,7 @@ Les hauteurs des graphiques sont des constantes en haut de la page (`HAUT_DONUT`
 ## Cache et session
 
 - **Cache** (`@st.cache_data`) : le chargement du CSV (`load_survey_data` et `reponses_2026`). Le fichier de 120 Mo n'est lu qu'une fois par session serveur. Les calculs de l'axe sont rapides et ne sont pas mis en cache.
-- **Session** (`st.session_state`) : cet axe n'en utilise pas. Il n'a ni filtre ni périmètre France / Monde : toutes les figures portent sur l'ensemble des répondants.
+- **Session** (`st.session_state`) : `perimetre_france`, le périmètre « France seulement » (bouton de la barre latérale, fonction commune `perimetre_france` de `src/theme.py`), partagé avec les axes 2 à 5. Sans le bouton, toutes les figures portent sur l'ensemble des répondants.
 
 ## Choix de méthode
 
@@ -62,14 +62,15 @@ Les hauteurs des graphiques sont des constantes en haut de la page (`HAUT_DONUT`
 - **Usage quotidien** : part des réponses `AIDaily` égales à « 1-2 hours/day », « 2-4 hours/day » ou « 4+ hours/day » (au moins 1 h par jour). Le dénominateur est le nombre de personnes ayant répondu à cette question.
 - **Opinion favorable** : part de « Very favorable » et « Somewhat favorable » parmi les opinions exprimées. Les « Not sure » sont retirés du dénominateur.
 - **Fréquence par outil** : un tableau par colonne `AIFreq_k`, concaténés avec une colonne `Outil`. Le pourcentage est calculé à l'intérieur de chaque outil (la somme fait 100 % par outil). Un outil sans répondant n'apparaît pas. La base change donc d'un outil à l'autre.
-- **Population** : sous la plupart des graphiques, une légende indique la base (nombre de répondants ayant renseigné la question). Les répondants sont des volontaires à une enquête en ligne : les résultats ne sont pas représentatifs de l'ensemble des développeurs.
+- **Population** : sous chaque graphique, une légende (`population.decrire(...).libelle()`) indique qui (répondants, zone), l'année (2026) et le nombre de répondants ayant renseigné la question, avec la mention des volontaires : les résultats ne sont pas représentatifs de l'ensemble des développeurs. Pour les fréquences, la base varie d'un outil à l'autre : la légende donne la fourchette.
+- **Périmètre** : `filtrer_france` (`src/population.py`) restreint le tableau de réponses avant tout calcul ; les indicateurs, les graphiques et les légendes suivent donc le filtre.
 - **Pas de comparaison avec 2025** : aucune harmonisation n'est écrite pour ces questions, donc aucune comparaison n'est faite.
 
 ## Points de vigilance
 
 - Les axes de certains graphiques sont fixés à la main (`xaxis_range=[0, 35]` pour l'adoption, `range=[0, 40]` pour l'attitude) : si les données changent, une barre peut dépasser.
 - Le bloc « À retenir » dit « des développeurs utilisent l'IA dans leur environnement professionnel » à partir du taux d'adoption, alors que `AIUse` décrit la politique de l'organisation. La formule est à nuancer à l'oral ou à reformuler.
-- La mention complète de la population (`population.Population.libelle`, avec l'année et la mention des volontaires) est utilisée dans d'autres axes. Sur cet axe, seule la base (`n`) est affichée sous certains graphiques (pas sous l'anneau du temps quotidien) ; la mention des volontaires reste à ajouter à chaque figure.
+- Les fonctions de taux divisent par le nombre de réponses : sur un périmètre sans réponse (petit pays sur l'accueil), elles lèvent `ZeroDivisionError`. L'accueil l'intercepte ; le filtre France de l'axe 1 n'est pas concerné (511 à 794 répondants).
 
 ## Tests
 
