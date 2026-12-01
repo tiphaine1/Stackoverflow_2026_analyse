@@ -681,7 +681,7 @@ with col_sentiment:
 
 
 donnees_4h = donnees_daily[
-    donnees_daily["Categorie"].str.contains("4 heures", case=False, na=False)
+    donnees_daily["Categorie"].str.contains("4 heures ou plus", case=False, na=False)
 ]
 
 taux_4h = donnees_4h["Pourcentage"].sum()
