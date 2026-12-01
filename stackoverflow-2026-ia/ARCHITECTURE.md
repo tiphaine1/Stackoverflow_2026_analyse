@@ -23,3 +23,8 @@
 
 ## Harmonisation 2025 (optionnel)
 Voir `src/harmonisation.py`.
+
+## Documentation détaillée par axe
+
+- Axes 3 (confiance dans l'IA) et 5 (profil des développeurs) : [docs/architecture_axes_3_5.md](docs/architecture_axes_3_5.md), avec les pièges des données dans [docs/connaissances_axes_3_5.md](docs/connaissances_axes_3_5.md).
+- Axe 4 (utilité perçue et freins) : [docs/architecture_axe_4.md](docs/architecture_axe_4.md).
