@@ -189,3 +189,31 @@ def preparer_sentiment_ai(df: pd.DataFrame) -> pd.DataFrame:
     )
 
     return donnees
+
+
+# Tranches d'âge de l'enquête (colonne Age), avec leur libellé français, dans l'ordre d'affichage
+TRANCHES_AGE = {
+    "Under 18 years old": "Moins de 18 ans",
+    "18-24 years old": "18-24 ans",
+    "25-34 years old": "25-34 ans",
+    "35-44 years old": "35-44 ans",
+    "45-54 years old": "45-54 ans",
+    "55-64 years old": "55-64 ans",
+    "65 years or older": "65 ans et plus",
+    "Prefer not to say": "Non précisé"
+}
+
+
+def filtrer_tranches_age(df: pd.DataFrame, tranches: list) -> pd.DataFrame:
+    # Garde les répondants des tranches d'âge choisies (libellés français).
+    # Entrée : DataFrame du sondage 2026 et liste de tranches ; une liste vide garde tout le monde.
+    # Sortie : nouveau DataFrame filtré, l'entrée n'est pas modifiée.
+    if not tranches:
+        return df
+
+    valeurs_anglaises = [
+        anglais for anglais, francais in TRANCHES_AGE.items()
+        if francais in tranches
+    ]
+
+    return df[df["Age"].isin(valeurs_anglaises)]
