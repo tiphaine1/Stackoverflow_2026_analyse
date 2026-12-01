@@ -13,9 +13,9 @@ from src.population import filtrer_france, decrire, Population, MENTION_VOLONTAI
 from src.theme import perimetre_france
 from src.axes.axe_1 import TRANCHES_AGE, filtrer_tranches_age
 from src.axes.axe_1 import (
-    DIMENSIONS_PROFIL, INDICATEURS_PAYS, ORDRE_USAGE_FR, OPINIONS_FAVORABLES_FR,
-    preparer_profil, taux_par_pays, usage_intensif_par_groupe, frequence_quotidienne_globale,
-    frequence_quotidienne_par_profil, croiser_sentiment_usage, taux_favorable_par_usage
+    DIMENSIONS_PROFIL, INDICATEURS_PAYS, OPINIONS_FAVORABLES_FR,
+    preparer_profil, taux_par_pays, usage_intensif_par_groupe,
+    croiser_sentiment_usage, taux_favorable_par_usage
 )
 
 # set_page_config doit être la toute première commande Streamlit
@@ -384,8 +384,8 @@ donnees = preparer_aiuse(df)
 # DISPOSITION — DONUT + ADOPTION COTE A COTE
 
 
-onglet_adoption, onglet_usage, onglet_outils, onglet_perception = st.tabs(
-    ["Adoption", "Temps d'usage", "Outils d'IA", "Perception"]
+onglet_adoption, onglet_usage, onglet_perception = st.tabs(
+    ["Adoption", "Temps d'usage", "Perception"]
 )
 
 
@@ -524,10 +524,9 @@ with onglet_usage:
         else:
             ligne = tableau_groupes[tableau_groupes["Groupe"] == groupe_jauge].iloc[0]
             fig_jauge = go.Figure(go.Indicator(
-                mode="gauge+number+delta",
+                mode="gauge+number",
                 value=float(ligne["Taux"]),
                 number=dict(suffix=" %", font=dict(size=40, color="#452483")),
-                delta=dict(reference=float(taux_usage_quotidien), suffix=" pts vs ensemble", valueformat=".1f"),
                 title=dict(text=f"{groupe_jauge}", font=dict(size=14)),
                 gauge=dict(
                     axis=dict(range=[0, 100], ticksuffix=" %"),
@@ -644,214 +643,109 @@ with onglet_adoption:
     with st.expander("Voir les données"):
         st.dataframe(donnees, hide_index=True)
 
-    # CARTE DU MONDE — indicateur au choix, pays assez représentés
-    st.subheader("Où l'IA est-elle la plus présente ?")
+    # NUAGE DE POINTS — un point par pays, deux indicateurs au choix
+    st.subheader("Les pays où l'IA est la plus présente")
     col_filtres, col_graphique = st.columns([1, 3])
+    noms_indicateurs = list(INDICATEURS_PAYS.keys())
 
     with col_filtres:
-        indicateur_carte = st.selectbox(
-            "Indicateur à comparer",
-            list(INDICATEURS_PAYS.keys()),
-            key="a1_carte_indicateur"
+        indicateur_x = st.selectbox(
+            "Axe horizontal",
+            noms_indicateurs,
+            index=0,
+            key="a1_nuage_x"
         )
-        min_carte = st.slider(
+        indicateur_y = st.selectbox(
+            "Axe vertical",
+            noms_indicateurs,
+            index=1,
+            key="a1_nuage_y"
+        )
+        min_nuage = st.slider(
             "Répondants minimum par pays",
             min_value=20, max_value=300, value=50, step=10,
-            key="a1_carte_min",
+            key="a1_nuage_min",
             help="Un pays n'apparaît que s'il compte assez de répondants : sinon son pourcentage serait peu fiable."
         )
 
-    tableau_pays = taux_par_pays(df, indicateur_carte, min_carte)
+    if indicateur_x == indicateur_y:
+        tableau_pays = None
+    else:
+        tableau_pays = taux_par_pays(df, indicateur_x, min_nuage).merge(
+            taux_par_pays(df, indicateur_y, min_nuage),
+            on="Pays", suffixes=("_x", "_y")
+        )
+        tableau_pays["Répondants"] = tableau_pays[["Répondants_x", "Répondants_y"]].min(axis=1)
 
     with col_graphique:
-        if len(tableau_pays) < 2:
+        if tableau_pays is None:
+            st.info("Choisissez deux indicateurs différents pour les deux axes.")
+        elif len(tableau_pays) < 2:
             st.info("Moins de deux pays n'atteignent ce seuil avec les filtres actuels : "
                     "passez en « tous pays », choisissez moins de tranches d'âge ou baissez le seuil.")
         else:
-            fig_carte = px.choropleth(
-                tableau_pays,
-                locations="Pays",
-                locationmode="country names",
-                color="Taux",
-                hover_name="Pays",
-                hover_data={"Pays": False, "Taux": ":.1f", "Répondants": True},
-                color_continuous_scale=ECHELLE_VIOLET,
-                projection="natural earth"
-            )
-            fig_carte.update_layout(
-                height=HAUT_ADOPTION + 40,
-                margin=dict(l=0, r=0, t=0, b=0),
-                paper_bgcolor="rgba(0,0,0,0)",
-                font=dict(family="Arial", color="#35205E"),
-                coloraxis_colorbar=dict(title="%", thickness=10, len=0.7)
-            )
-            fig_carte.update_geos(
-                showframe=False, bgcolor="rgba(0,0,0,0)",
-                lataxis_range=[-58, 84],
-                showcountries=True, countrycolor="#FFFFFF",
-                showland=True, landcolor="#F1ECF8",
-                showocean=True, oceancolor="#FFFFFF",
-                showcoastlines=True, coastlinecolor="#FFFFFF"
-            )
-            afficher_large(fig_carte, "a1_carte_pays")
+            # Seuls les pays aux extrêmes (et la France) sont nommés, pour garder le nuage lisible
+            nommes = {
+                tableau_pays["Taux_x"].idxmax(), tableau_pays["Taux_x"].idxmin(),
+                tableau_pays["Taux_y"].idxmax(), tableau_pays["Taux_y"].idxmin()
+            }
+            nommes |= set(tableau_pays.index[tableau_pays["Pays"] == "France"])
+            etiquettes = [pays if i in nommes else "" for i, pays in zip(tableau_pays.index, tableau_pays["Pays"])]
 
-    if len(tableau_pays) >= 2:
+            fig_nuage = px.scatter(
+                tableau_pays,
+                x="Taux_x",
+                y="Taux_y",
+                size="Répondants",
+                hover_name="Pays",
+                hover_data={"Taux_x": ":.1f", "Taux_y": ":.1f", "Répondants": True},
+                labels={"Taux_x": f"{indicateur_x} (%)", "Taux_y": f"{indicateur_y} (%)"},
+                size_max=28
+            )
+            fig_nuage.update_traces(
+                marker=dict(color="#6841B8", opacity=0.6, line=dict(color="#FFFFFF", width=1)),
+                text=etiquettes,
+                mode="markers+text",
+                textposition="top center",
+                textfont=dict(size=10, color="#30205E")
+            )
+            fig_nuage.update_layout(
+                height=HAUT_ADOPTION + 40,
+                margin=dict(l=10, r=10, t=10, b=10),
+                paper_bgcolor="rgba(0,0,0,0)",
+                plot_bgcolor="rgba(0,0,0,0)",
+                font=dict(family="Arial", color="#35205E")
+            )
+            fig_nuage.update_xaxes(gridcolor="#EAE3F7", zeroline=False)
+            fig_nuage.update_yaxes(gridcolor="#EAE3F7", zeroline=False)
+            afficher_large(fig_nuage, "a1_nuage_pays")
+            st.caption("Un point = un pays ; plus le point est grand, plus il y a de répondants.")
+
+    if tableau_pays is not None and len(tableau_pays) >= 2:
         st.caption(legende_perso(
-            f"Répondants ({zone}) des {len(tableau_pays)} pays d'au moins {min_carte} répondants",
+            f"Répondants ({zone}) des {len(tableau_pays)} pays d'au moins {min_nuage} répondants",
             tableau_pays["Répondants"].sum()
         ))
         with st.expander("Voir les données"):
-            st.dataframe(tableau_pays, hide_index=True)
-
-        premier = tableau_pays.iloc[0]
-        dernier = tableau_pays.iloc[-1]
-        cartes_retenir([
-            ("Pays en tête", f"{premier['Taux']:.0f} %", f"{premier['Pays']} ({premier['Répondants']} répondants)", "#6841B8"),
-            ("Pays le plus bas", f"{dernier['Taux']:.0f} %", f"{dernier['Pays']} ({dernier['Répondants']} répondants)", "#9875E5"),
-            ("Écart entre les deux", f"{premier['Taux'] - dernier['Taux']:.0f} points",
-             f"Médiane des {len(tableau_pays)} pays : {tableau_pays['Taux'].median():.0f} %", "#F39B38")
-        ])
-
-
-# SECTION  FREQUENCE D'UTILISATION ET SENTIMENT IA
-
-
-# GRAPHIQUE 1  FREQUENCE D'UTILISATION DES OUTILS IA
-
-with onglet_outils:
-
-    donnees_freq = preparer_frequences_ai(df)
-
-    fig_freq = px.bar(
-        donnees_freq,
-        x="Outil",
-        y="Pourcentage",
-        color="Categorie",
-        barmode="group",
-        text="Pourcentage",
-        hover_data={
-            "Effectif": True,
-            "Pourcentage": ":.2f",
-            "Categorie": True
-        },
-        color_discrete_map={
-            "Quotidien": "#6841B8",
-            "Hebdomadaire": "#A58AE0",
-            "Mensuel ou occasionnel": "#E5D9F5"
-        }
-    )
-
-    fig_freq.update_layout(
-    title="Fréquence d'utilisation selon les outils",
-    xaxis_title="",
-    yaxis_title="Pourcentage",
-    xaxis=dict(
-        categoryorder="array",
-        categoryarray=[
-            "Outils IA internes",
-            "Agents IA / workflows",
-            "Chats IA généralistes",
-            "Assistants de codage IA"
-        ]
-    ),
-    yaxis=dict(
-        ticksuffix="%",
-        dtick=20,
-        range=[0, 100],
-        showgrid=True,
-        gridcolor="#EAE3F7",
-        zeroline=False
-    ),
-    legend=dict(orientation="h", yanchor="bottom", y=1.0, xanchor="right", x=1,
-                font=dict(size=10), title_text=""),
-    height=HAUT_FREQ_SENTIMENT,
-    margin=dict(l=10, r=10, t=44, b=25),
-    font=dict(family="Arial", color="#30205E"),
-    plot_bgcolor="rgba(0,0,0,0)",
-    paper_bgcolor="rgba(0,0,0,0)"
-)
-
-    ordre_outils = [
-        "Outils IA internes",
-        "Agents IA / workflows",
-        "Chats IA généralistes",
-        "Assistants de codage IA"
-    ]
-    fig_freq.update_traces(
-        texttemplate="%{y:.0f}%",
-        textposition="outside",
-        textangle=0,
-        textfont=dict(size=10),
-        cliponaxis=False
-    )
-    fig_freq.update_xaxes(
-        tickmode="array",
-        tickvals=ordre_outils,
-        ticktext=[couper(o) for o in ordre_outils],
-        tickangle=0,
-        tickfont=dict(size=10)
-    )
-
-    st.plotly_chart(
-        fig_freq,
-        use_container_width=True
-    )
-
-    n_outils = [int(df[c].notna().sum()) for c in ("AIFreq_1", "AIFreq_2", "AIFreq_3", "AIFreq_4")]
-    st.caption(
-        f"Population : Répondants ({zone}) · Enquête 2026 · "
-        f"{min(n_outils)} à {max(n_outils)} répondants selon l'outil. {MENTION_VOLONTAIRES}"
-    )
-
-    with st.expander("Voir les données"):
-        st.dataframe(donnees_freq, hide_index=True)
-
-    # CARTE DE CHALEUR — part d'utilisateurs quotidiens par type d'outil et par profil
-    st.subheader("Qui utilise quels outils chaque jour ?")
-    col_filtres, col_graphique = st.columns([1, 3])
-
-    with col_filtres:
-        dimension_outils = st.selectbox(
-            "Regrouper les répondants par",
-            list(DIMENSIONS_PROFIL.keys()),
-            key="a1_heat_outils_dimension"
-        )
-        st.caption("Une case reste vide quand moins de 30 personnes ont répondu pour ce croisement.")
-
-    taux_outils, effectifs_outils = frequence_quotidienne_par_profil(df, dimension_outils)
-
-    with col_graphique:
-        if taux_outils.isna().all().all():
-            st.info("Aucune case n'atteint 30 répondants avec les filtres actuels : élargissez-les.")
-        else:
-            textes = [[("" if pd.isna(v) else f"{v:.0f} %") for v in ligne] for ligne in taux_outils.values]
-            survol = [[f"{int(n)} répondants" for n in ligne] for ligne in effectifs_outils.values]
-            fig_chaleur = carte_de_chaleur(
-                taux_outils, textes, list(taux_outils.columns), list(taux_outils.index),
-                "% quotidien", 100, HAUT_FREQ_SENTIMENT - 40, survol
+            st.dataframe(
+                tableau_pays[["Pays", "Taux_x", "Taux_y", "Répondants"]].rename(
+                    columns={"Taux_x": indicateur_x, "Taux_y": indicateur_y}
+                ),
+                hide_index=True
             )
-            afficher_large(fig_chaleur, "a1_chaleur_outils")
 
-    if not taux_outils.isna().all().all():
-        st.caption(
-            f"Population : Utilisateurs de chaque type d'outil ({zone}), groupés par {dimension_outils.lower()} · "
-            f"Enquête 2026 · jusqu'à {int(effectifs_outils.values.max())} répondants par case. {MENTION_VOLONTAIRES}"
-        )
-        with st.expander("Voir les données"):
-            st.dataframe(taux_outils.round(1).reset_index().rename(columns={"index": "Groupe"}), hide_index=True)
-
-        globale = frequence_quotidienne_globale(df).dropna()
-        empilee = taux_outils.stack()
-        outil_haut, outil_bas = globale.idxmax(), globale.idxmin()
-        groupe_max, outil_max = empilee.idxmax()
+        premier = tableau_pays.sort_values("Taux_x").iloc[-1]
+        dernier = tableau_pays.sort_values("Taux_x").iloc[0]
+        lien = tableau_pays["Taux_x"].corr(tableau_pays["Taux_y"])
         cartes_retenir([
-            ("Outil le plus quotidien", f"{globale.max():.0f} %", f"{outil_haut} : part d'utilisateurs quotidiens", "#6841B8"),
-            ("Outil le moins quotidien", f"{globale.min():.0f} %", f"{outil_bas}", "#9875E5"),
-            ("Case la plus assidue", f"{empilee.max():.0f} %", f"{groupe_max} · {outil_max}", "#F39B38")
+            ("Pays en tête (axe horizontal)", f"{premier['Taux_x']:.0f} %", f"{premier['Pays']} ({int(premier['Répondants'])} répondants)", "#6841B8"),
+            ("Pays le plus bas (axe horizontal)", f"{dernier['Taux_x']:.0f} %", f"{dernier['Pays']} ({int(dernier['Répondants'])} répondants)", "#9875E5"),
+            ("Lien entre les deux axes", "n.d." if pd.isna(lien) else f"{lien:+.2f}",
+             f"corrélation sur {len(tableau_pays)} pays : proche de +1, les deux montent ensemble ; proche de 0, aucun lien", "#F39B38")
         ])
 
 
-# GRAPHIQUE 2  SENTIMENT ENVERS L'IA
+# SENTIMENT ENVERS L'IA
 
 with onglet_perception:
 
